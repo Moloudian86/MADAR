@@ -1,0 +1,44 @@
+export type SchoolStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "INACTIVE";
+export type SubscriptionStatus = "TRIAL" | "ACTIVE" | "EXPIRED" | "CANCELLED";
+export type FeatureRole = "ADMIN" | "STAFF" | "TEACHER" | "STUDENT" | "PARENT";
+export type CodeStatus = "ACTIVE" | "USED" | "REVOKED" | "EXPIRED";
+
+export interface PageMeta { page: number; limit: number; total: number; totalPages: number }
+export interface Owner { id: number; username: string; displayName: string }
+
+export interface SubscriptionView {
+  status: SubscriptionStatus; effectiveStatus: SubscriptionStatus; planName: string | null;
+  startsAt: string; endsAt: string; notes: string | null; daysLeft: number; endingSoon: boolean;
+}
+export interface School {
+  id: number; name: string; shortName: string | null; schoolType: string | null; phone: string; email: string | null; address: string | null; city: string | null;
+  contactName: string; contactPhone: string | null; contactEmail: string | null; notes: string | null; status: SchoolStatus;
+  installationId: string | null; productVersion: string | null; schemaVersion: string | null; lastReportAt: string | null;
+  logoUrl?: string | null; primaryColor?: string | null; accentColor?: string | null;
+  createdAt: string; updatedAt: string; subscription: SubscriptionView | null;
+}
+export interface SchoolDetail extends School { disabledFeatureCount: number; activationCodeCount: number }
+export interface SchoolInput {
+  name: string; shortName: string; schoolType: string; phone: string; email: string; address: string; city: string;
+  contactName: string; contactPhone: string; contactEmail: string; notes: string;
+  logoUrl: string; primaryColor: string; accentColor: string;
+}
+export interface FeatureModule { key: string; label: string; roles: { role: FeatureRole; enabled: boolean }[]; enabledCount: number; totalCount: number; fullyDisabled: boolean }
+export interface FeaturesView { modules: FeatureModule[]; summary: { enabledPairs: number; totalPairs: number; disabledPairs: number; fullyDisabledModules: string[] } }
+export interface ActivationCodeItem { id: number; hint: string; status: CodeStatus; expiresAt: string; usedAt: string | null; revokedAt: string | null; createdAt: string; createdBy: string | null }
+export interface ActivityItem { id: number; action: string; actorName: string; summary: string; school: { id: number; name: string } | null; createdAt: string }
+export interface DashboardData {
+  schools: { total: number; active: number; pending: number; suspended: number; inactive: number };
+  subscriptions: { endingSoonDays: number; endingSoonCount: number; expiredCount: number; endingSoon: { schoolId: number; schoolName: string; schoolStatus: SchoolStatus; endsAt: string; daysLeft: number; status: SubscriptionStatus }[] };
+  recentActivity: ActivityItem[];
+}
+
+export type ConnectionState = "PENDING_ACTIVATION" | "CONNECTED" | "DISCONNECTED" | "DISABLED";
+/** Technical facts about the installation of a school. No key, no secret: only a fingerprint of the PUBLIC key. */
+export interface InstallationView {
+  state: ConnectionState; heartbeatIntervalSec: number; disconnectAfterSec: number; connectConfigured: boolean;
+  installation: null | {
+    installationId: string; keyFingerprint: string; activatedAt: string; lastSeenAt: string | null; coreVersion: string | null; schemaVersion: string | null;
+    appliedConfigVersion: string | null; currentConfigVersion: string; inSync: boolean; disabledAt: string | null; disabledReason: string | null; schoolName: string;
+  };
+}

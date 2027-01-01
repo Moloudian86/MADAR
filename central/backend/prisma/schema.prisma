@@ -1,0 +1,216 @@
+// MADAR Central: the owner's own database. It holds ONLY management and contract information about schools.
+// It never holds (and will never receive) students, parents, teachers, grades, attendance, passwords or any other school data.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SchoolStatus {
+  PENDING   // registered, installation not connected / not activated yet
+  ACTIVE
+  SUSPENDED // temporarily stopped by the owner
+  INACTIVE  // closed
+}
+
+/// Stored connection state of an installation. "Pending activation" (no row) and "Disabled" (disabled_at set) are derived.
+enum ConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+/// Same five roles as MADAR School (so a contract can be applied there with the same keys).
+enum FeatureRole {
+  ADMIN
+  STAFF
+  TEACHER
+  STUDENT
+  PARENT
+}
+
+/// The product owner(s). Created only from the terminal (npm run owner:create): there is no public sign-up.
+model OwnerUser {
+  id                Int       @id @default(autoincrement())
+  username          String    @unique @db.VarChar(50)
+  displayName       String    @map("display_name") @db.VarChar(100)
+  passwordHash      String    @map("password_hash") @db.VarChar(255)
+  isActive          Boolean   @default(true) @map("is_active")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until")
+  lastLoginAt       DateTime? @map("last_login_at")
+  /// A login cookie issued before this moment is no longer valid (set when the password is changed).
+  passwordChangedAt DateTime? @map("password_changed_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  codes ActivationCode[]
+  logs  ActivityLog[]
+
+  @@map("owner_users")
+}
+
+/// A school that is a customer of MADAR. Registering a school here does NOT create its database or its installation.
+model School {
+  id             Int          @id @default(autoincrement())
+  name           String       @db.VarChar(150)
+  shortName      String?      @map("short_name") @db.VarChar(100)
+  schoolType     String?      @map("school_type") @db.VarChar(100)
+  phone          String       @db.VarChar(30)
+  email          String?      @db.VarChar(191)
+  address        String?      @db.VarChar(500)
+  city           String?      @db.VarChar(100)
+  contactName    String       @map("contact_name") @db.VarChar(120)
+  contactPhone   String?      @map("contact_phone") @db.VarChar(30)
+  contactEmail   String?      @map("contact_email") @db.VarChar(191)
+  notes          String?      @db.Text
+  status         SchoolStatus @default(PENDING)
+  /// Filled only when the school's installation connects (a later task). Same value as `installation.installation_id` inside that school.
+  installationId String?      @unique @map("installation_id") @db.VarChar(36)
+  /// Reported by the installation (a later task); null until then.
+  productVersion String?      @map("product_version") @db.VarChar(20)
+  schemaVersion  String?      @map("schema_version") @db.VarChar(100)
+  lastReportAt   DateTime?    @map("last_report_at")
+  /// Branding that is sent to the installation (Task 5). logo: an https address; colours: "#RRGGBB". NULL = the product defaults.
+  logoUrl        String?      @map("logo_url") @db.VarChar(500)
+  primaryColor   String?      @map("primary_color") @db.VarChar(7)
+  accentColor    String?      @map("accent_color") @db.VarChar(7)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  subscription     SchoolSubscription?
+  installation     SchoolInstallation?
+  disabledFeatures SchoolDisabledFeature[]
+  activationCodes  ActivationCode[]
+  logs             ActivityLog[]
+
+  @@index([status])
+  @@index([name])
+  @@map("schools")
+}
+
+/// The contract period of a school (at most one). Dates are whole days.
+model SchoolSubscription {
+  id        Int                @id @default(autoincrement())
+  schoolId  Int                @unique @map("school_id")
+  status    SubscriptionStatus @default(TRIAL)
+  planName  String?            @map("plan_name") @db.VarChar(100)
+  startsAt  DateTime           @map("starts_at") @db.Date
+  endsAt    DateTime           @map("ends_at") @db.Date
+  notes     String?            @db.VarChar(500)
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([endsAt])
+  @@map("school_subscriptions")
+}
+
+/// Contract limits: a row means "this part is NOT included for this role at this school". No row = included.
+/// (Same idea as feature_settings in MADAR School, where an empty table means everything is available.)
+/// moduleKey must be a real MADAR School module key (config/catalog.ts).
+model SchoolDisabledFeature {
+  id        Int         @id @default(autoincrement())
+  schoolId  Int         @map("school_id")
+  moduleKey String      @map("module_key") @db.VarChar(40)
+  role      FeatureRole
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, moduleKey, role])
+  @@map("school_disabled_features")
+}
+
+/// One-time code that a school installation will use to connect (a later task). Only a keyed hash of the code is stored.
+model ActivationCode {
+  id                   Int       @id @default(autoincrement())
+  schoolId             Int       @map("school_id")
+  /// HMAC-SHA256 of the code (hex). The code itself is shown once when it is created and never stored.
+  codeHash             String    @unique @map("code_hash") @db.VarChar(64)
+  /// Last 4 characters, only to tell codes apart on the screen.
+  hint                 String    @db.VarChar(8)
+  expiresAt            DateTime  @map("expires_at")
+  usedAt               DateTime? @map("used_at")
+  usedByInstallationId String?   @map("used_by_installation_id") @db.VarChar(36)
+  revokedAt            DateTime? @map("revoked_at")
+  createdById          Int?      @map("created_by_id")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdBy OwnerUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, createdAt])
+  @@map("activation_codes")
+}
+
+/// What the owner did (who, what, when). Never holds passwords, raw activation codes or any secret.
+model ActivityLog {
+  id          Int      @id @default(autoincrement())
+  ownerUserId Int?     @map("owner_user_id")
+  /// Name of the owner at that time (kept even if the account is removed later).
+  actorName   String   @map("actor_name") @db.VarChar(100)
+  action      String   @db.VarChar(40)
+  schoolId    Int?     @map("school_id")
+  /// One readable Persian sentence.
+  summary     String   @db.VarChar(400)
+  /// Allow-listed before/after values (never secrets).
+  details     Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  owner  OwnerUser? @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  school School?    @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([schoolId, createdAt])
+  @@index([action])
+  @@map("activity_logs")
+}
+
+/// What Central knows about the ONE installation that is connected to a school (Task 5). No secret is stored here: `publicKey` is the
+/// installation's PUBLIC key (Ed25519). No row = "pending activation". `disabledAt` set = the owner switched this installation off.
+model SchoolInstallation {
+  id                   Int              @id @default(autoincrement())
+  schoolId             Int              @unique @map("school_id")
+  installationId       String           @unique @map("installation_id") @db.VarChar(36)
+  publicKey            String           @map("public_key") @db.VarChar(120)
+  status               ConnectionStatus @default(CONNECTED)
+  activatedAt          DateTime         @map("activated_at")
+  lastSeenAt           DateTime?        @map("last_seen_at")
+  coreVersion          String?          @map("core_version") @db.VarChar(20)
+  schemaVersion        String?          @map("schema_version") @db.VarChar(100)
+  /// fingerprint of the settings the installation said it has applied (compare with the current one to see "in sync")
+  appliedConfigVersion String?          @map("applied_config_version") @db.VarChar(16)
+  disabledAt           DateTime?        @map("disabled_at")
+  disabledReason       String?          @map("disabled_reason") @db.VarChar(300)
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([status, lastSeenAt])
+  @@map("school_installations")
+}
+
+/// Every nonce that a signed request has used (one-time: a copy of a request is refused). Cleaned after a few minutes.
+model ConnectionNonce {
+  id             BigInt   @id @default(autoincrement())
+  installationId String   @map("installation_id") @db.VarChar(36)
+  nonce          String   @db.VarChar(32)
+  seenAt         DateTime @default(now()) @map("seen_at") @db.DateTime(3)
+
+  @@unique([installationId, nonce])
+  @@index([seenAt])
+  @@map("connection_nonces")
+}

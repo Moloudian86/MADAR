@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Brand colours = CSS variables ("R G B"). These are the PRODUCT DEFAULTS (first paint, and any installation that chose no colour);
+   src/lib/theme.ts overwrites them from GET /brand. Keep this block equal to LEGACY_PRIMARY / LEGACY_ACCENT there (a test checks it). */
+:root {
+  --color-primary: 30 58 138; --color-primary-soft: 59 130 246; --color-primary-tint: 232 238 251; --color-primary-mid: 37 71 168;
+  --color-primary-strong: 30 64 175; --color-primary-deep: 15 31 85; --color-primary-deeper: 23 42 107; --color-primary-night: 10 18 48;
+  --color-accent: 245 158 11; --color-accent-dark: 180 83 9; --color-accent-deep: 120 53 15; --color-accent-light: 252 211 77; --color-accent-pale: 253 230 138;
+}
+
+@layer base {
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  :focus-visible { outline: 3px solid rgb(var(--color-primary-soft)); outline-offset: 2px; border-radius: 6px; }
+  img { @apply max-w-full; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ==========================================================================
+   Cinematic effects: PUBLIC pages only (the panels do not use these classes).
+   Everything below moves with transform / opacity only, and is switched off
+   for people who asked for less motion (the extra @media blocks).
+   ========================================================================== */
+
+@layer components {
+  /* ---- scroll reveal ---- */
+  .reveal { transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+  .reveal-up { opacity: 0; transform: translateY(28px); }
+  .reveal-scale { opacity: 0; transform: scale(.92); }
+  .reveal-side { opacity: 0; transform: translateX(var(--from, 36px)); }
+  .reveal.is-in { opacity: 1; transform: none; }
+
+  /* ---- 3D tilt (the script sets --rx / --ry / --gx / --gy) ---- */
+  .tilt { transform-style: preserve-3d; transition: transform .25s ease-out, box-shadow .25s ease-out; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0); will-change: transform; }
+  .tilt.is-tilting { transition: transform .06s linear; box-shadow: 0 24px 50px -18px rgba(15, 23, 42, .35); }
+  .tilt-glare { pointer-events: none; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .25s; background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, .28), transparent 55%); }
+  .tilt.is-tilting .tilt-glare { opacity: 1; }
+  .tilt-pop { transform: translateZ(28px); }
+
+  /* ---- 3D flip card ---- */
+  .flip { perspective: 1100px; }
+  .flip-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.3,.7,.2,1); }
+  .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; border-radius: inherit; }
+  .flip-back { transform: rotateY(180deg); }
+  .flip.is-flipped .flip-inner, .flip-inner:focus-visible { transform: rotateY(180deg); }
+  @media (hover: hover) and (pointer: fine) { .flip:hover .flip-inner { transform: rotateY(180deg); } }
+
+  /* ---- floating decorations ---- */
+  .float-a { animation: float-a 9s ease-in-out infinite; }
+  .float-b { animation: float-b 12s ease-in-out infinite; }
+  .float-c { animation: float-c 15s ease-in-out infinite; }
+
+  /* ---- hero headline entrance (staggered) ---- */
+  .hero-in { animation: hero-in 1s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+
+  /* ---- surfaces ---- */
+  .hero-bg { background: radial-gradient(1100px 520px at 85% -10%, rgb(var(--color-primary-soft) / .35), transparent 60%), radial-gradient(800px 480px at 5% 110%, rgb(var(--color-accent) / .20), transparent 60%), linear-gradient(160deg, rgb(var(--color-primary-deep)) 0%, rgb(var(--color-primary)) 55%, rgb(var(--color-primary-deeper)) 100%); }
+  .gold-text { background: linear-gradient(90deg, rgb(var(--color-accent-light)), rgb(var(--color-accent)) 55%, rgb(var(--color-accent-pale))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .glow-btn { box-shadow: 0 0 0 0 rgb(var(--color-accent) / .55); transition: box-shadow .35s, transform .2s, background-color .2s; }
+  .glow-btn:hover { box-shadow: 0 10px 36px -6px rgb(var(--color-accent) / .65); transform: translateY(-2px); }
+  .glass { background: rgba(255, 255, 255, .72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .cream { background: linear-gradient(180deg, #fffaf0, #f8fafc); }
+
+  /* ---- timeline ---- */
+  .timeline-line { background: linear-gradient(180deg, transparent, rgb(var(--color-accent) / .8) 12%, rgb(var(--color-primary) / .6) 88%, transparent); }
+
+  /* ---- lightbox ---- */
+  .lb-in { animation: lb-in .35s cubic-bezier(.2,.7,.2,1) both; }
+}
+
+@keyframes float-a { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(0, -22px, 0) rotate(8deg); } }
+@keyframes float-b { 0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(14px, 18px, 0) rotate(-10deg); } }
+@keyframes float-c { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-16px, -12px, 0) scale(1.08); } }
+@keyframes hero-in { from { opacity: 0; transform: translateY(34px) scale(.98); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes lb-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+
+/* people who asked for less motion see everything at once, flat and still (the flip becomes a fade) */
+@media (prefers-reduced-motion: reduce) {
+  .reveal-up, .reveal-scale, .reveal-side { opacity: 1 !important; transform: none !important; }
+  .tilt { transform: none !important; }
+  .flip-inner { transform: none !important; }
+  .flip .flip-back { transform: none; opacity: 0; transition: opacity .2s !important; }
+  .flip.is-flipped .flip-back, .flip:hover .flip-back, .flip-inner:focus-visible .flip-back { opacity: 1; }
+  .flip.is-flipped .flip-front, .flip:hover .flip-front, .flip-inner:focus-visible .flip-front { opacity: 0; }
+}
+
+/* ==========================================================================
+   Step 2 (Oct 31): scroll story, boot screen, page + welcome transitions.
+   ========================================================================== */
+
+@layer components {
+  /* ---- scroll story (desktop: pinned scene; phones / reduced motion: stacked cards) ---- */
+  .story-text { position: absolute; inset-inline: 0; top: 50%; translate: 0 -50%; transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .9s cubic-bezier(.2,.7,.2,1), filter .8s; pointer-events: none; will-change: transform, opacity; }
+  .story-text[data-s="now"] { opacity: 1; transform: none; filter: none; pointer-events: auto; }
+  .story-text[data-s="next"] { opacity: 0; transform: translate3d(0, 70px, 0) scale(.95); filter: blur(7px); }
+  .story-text[data-s="past"] { opacity: 0; transform: translate3d(0, -70px, 0) scale(1.04); filter: blur(7px); }
+  .story-scene { perspective: 1300px; }
+  .story-stack { position: relative; width: 15rem; height: 15rem; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(calc(-34deg + var(--p, 0) * 150deg)); }
+  .story-plate { position: absolute; inset: 0; border-radius: 1.6rem; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset; opacity: 0; transform: translateZ(calc(var(--i) * 3.4rem + 9rem)) rotateZ(calc(var(--i) * -7deg)) scale(.86); transition: transform 1s cubic-bezier(.2,.8,.2,1), opacity .7s, border-color .7s, background-color .7s, box-shadow .7s; }
+  .story-plate.on { opacity: .9; transform: translateZ(calc(var(--i) * 3.4rem)) rotateZ(calc(var(--i) * -7deg)) scale(1); }
+  .story-plate.now { opacity: 1; background: color-mix(in srgb, var(--accent) 34%, transparent); box-shadow: 0 0 60px 4px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .story-badge { animation: story-badge .8s cubic-bezier(.2,.8,.2,1) both; }
+  .story-card { transition: transform .3s ease-out; }
+
+  /* ---- boot screen ---- */
+  .boot-logo { animation: boot-sway 3.2s ease-in-out infinite; transform-style: preserve-3d; }
+  .boot-ring { stroke-dasharray: 340; stroke-dashoffset: 340; animation: boot-draw 1.6s cubic-bezier(.4,.1,.2,1) forwards; }
+  .boot-ring-b { animation-delay: .25s; animation-duration: 2s; }
+  .boot-sweep { animation: boot-sweep 2.4s ease-in-out infinite; }
+  .boot-out { opacity: 0; transform: scale(1.06); filter: blur(6px); pointer-events: none; transition: opacity .55s ease, transform .6s cubic-bezier(.4,0,.2,1), filter .55s; }
+
+  /* ---- page transitions: filter / transform end as `none`, so nothing is left behind that could trap fixed or sticky children ---- */
+  /* fill-mode is `backwards`, NOT `both`: with `both` the finished animation keeps an identity transform on the element, which turns it into a containing block and moves every position:fixed child (dialogs) away from the window */
+  .page-in { animation: page-in .42s cubic-bezier(.2,.7,.2,1) backwards; }
+  .page-zoom { animation: page-zoom .45s cubic-bezier(.2,.7,.2,1) backwards; }
+  .panel-in { animation: panel-in .22s ease-out backwards; }
+  .panel-rise { animation: panel-in .35s ease-out backwards; animation-delay: var(--d, 0ms); }
+
+  /* ---- login -> dashboard ---- */
+  .welcome-cover { clip-path: circle(0% at 50% 50%); animation: welcome-cover .42s cubic-bezier(.5,0,.2,1) forwards; }
+  .welcome-out { animation: welcome-out .5s cubic-bezier(.4,0,.2,1) forwards; }
+  .welcome-pop { animation: welcome-pop .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+  .login-leave { transition: transform .38s cubic-bezier(.5,0,.2,1), opacity .38s; transform: scale(.9) translateY(8px); opacity: .0; }
+  .panel-hover { transition: transform .2s ease-out, box-shadow .2s ease-out; }
+  .panel-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgb(var(--color-primary) / .35); }
+}
+
+@keyframes story-badge { from { opacity: 0; transform: translateY(24px) scale(.6) rotate(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes boot-sway { 0%, 100% { transform: perspective(500px) rotateY(-22deg) rotateX(6deg); } 50% { transform: perspective(500px) rotateY(22deg) rotateX(-4deg); } }
+@keyframes boot-draw { to { stroke-dashoffset: 0; } }
+@keyframes boot-sweep { 0% { transform: translateX(-120%); } 100% { transform: translateX(260%); } }
+@keyframes page-in { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.992); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes page-zoom { from { opacity: 0; transform: scale(.965); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+@keyframes welcome-cover { to { clip-path: circle(75% at 50% 50%); } }
+@keyframes welcome-out { to { opacity: 0; transform: scale(1.12); filter: blur(8px); } }
+@keyframes welcome-pop { from { opacity: 0; transform: translateY(18px) scale(.9); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .story-text { transition: none; }
+  .boot-ring { stroke-dashoffset: 0; }
+  .login-leave { transform: none; opacity: 1; }
+  .welcome-cover { clip-path: none; }
+}
+
+/* ---- panels: short, calm ---- */
+.panel-main tbody tr { transition: background-color .15s; }
+.panel-main tbody tr:hover { background-color: rgba(232, 238, 251, .6); }
+.panel-stagger > * { animation: panel-in .35s ease-out backwards; }
+.panel-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.panel-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.panel-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.panel-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.panel-stagger > *:nth-child(n+6) { animation-delay: 200ms; }
+
+/* the shared dialog never grows taller than the window (dvh = the visible area on phones) */
+.modal-dialog { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); }

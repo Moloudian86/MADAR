@@ -1,0 +1,11 @@
+-- ============================================================================
+-- NO LONGER NEEDED: this migration hand-added the 5 foreign keys on
+-- `online_sessions` that the previous migration (`20261107202347_add_online_sessions`)
+-- had failed to apply. That previous migration has now been corrected to add
+-- those same 5 foreign keys itself (with the same ON DELETE CASCADE on
+-- `class_id` this file used), so adding them again here would fail on a
+-- fresh database with "Duplicate foreign key constraint name".
+--
+-- Left empty on purpose. Its folder name/timestamp is kept so migration
+-- history and ordering stay intact.
+-- ============================================================================

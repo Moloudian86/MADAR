@@ -1,0 +1,857 @@
+// ============================================================================
+// MADAR School - Prisma schema (MySQL)
+//
+// This file is the "blueprint" of the database. Prisma reads it and creates
+// the real MySQL tables for us (that is what a "migration" does).
+// Model names are PascalCase in code; table names in MySQL are snake_case
+// (see @@map) so they look familiar in phpMyAdmin.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// Enums (fixed lists of allowed values)
+// ----------------------------------------------------------------------------
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+  STAFF // school staff (deputy, office...). What a STAFF user may do is listed in User.permissions
+}
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum Weekday {
+  SATURDAY
+  SUNDAY
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+}
+
+enum ExamType {
+  QUIZ
+  MIDTERM
+  FINAL
+  CLASSWORK
+}
+
+// Which service hosts an online class. OTHER = any other site (its name goes in OnlineSession.platformLabel).
+enum OnlinePlatform {
+  SKYROOM
+  FANOTECH
+  OTHER
+}
+
+// Stored state of an online session. "Running now" is NOT stored: it is worked out from startsAt / endsAt while status = SCHEDULED.
+enum OnlineSessionStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+// ============================================================================
+// PART A - Accounts and people (foundation of the future panels)
+// ============================================================================
+
+// Login rules:
+//   ADMIN / TEACHER / PARENT -> User.phone (mobile, 09xxxxxxxxx) + password
+//   STUDENT                  -> Student.studentCode + password   (a student's User has NO phone)
+// There is deliberately no email: primary-school students do not have one.
+// The "phone is required for non-students" rule is checked in the application code (MySQL can't express it here).
+model User {
+  id           Int      @id @default(autoincrement())
+  phone        String?  @unique @db.VarChar(15)
+  /// free login name of an ADMIN (letters, digits, . _ -; stored lowercase). Other roles keep using national code / mobile / student code. NULL = not set.
+  username     String?  @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         Role
+  firstName    String   @map("first_name") @db.VarChar(100)
+  lastName     String   @map("last_name") @db.VarChar(100)
+  isActive     Boolean  @default(true) @map("is_active")
+  /// job title of a STAFF user (a teacher's title lives in Teacher.position)
+  position     String?  @db.VarChar(150)
+  /// STAFF only: list of allowed sections, e.g. ["MANAGE_ENROLLMENTS","VIEW_MESSAGES"] (see utils/permissions.ts). ADMIN may do everything.
+  permissions  Json?
+  /// true while the person still has the temporary password given by the school: he must change it first
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  /// time of the last password change (null = never changed); old login tokens die when this changes
+  passwordChangedAt  DateTime? @map("password_changed_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  student Student?
+  parent  Parent?
+  teacher Teacher?
+  onlineSessionsCreated OnlineSession[] @relation("OnlineSessionCreatedBy")
+  onlineSessionsUpdated OnlineSession[] @relation("OnlineSessionUpdatedBy")
+  onlineRoomsCreated    OnlineRoom[]    @relation("OnlineRoomCreatedBy")
+  onlineRoomsUpdated    OnlineRoom[]    @relation("OnlineRoomUpdatedBy")
+
+  @@index([role])
+  @@map("users")
+}
+
+model Teacher {
+  id              Int      @id @default(autoincrement())
+  userId          Int?     @unique @map("user_id")
+  nationalCode    String?  @unique @map("national_code") @db.VarChar(10) // login name of the teacher; String keeps the leading zero; NULL for old teachers until the admin enters it
+  firstName       String   @map("first_name") @db.VarChar(100)
+  lastName        String   @map("last_name") @db.VarChar(100)
+  position        String   @db.VarChar(150) // e.g. "معلم پایه ششم"
+  subject         String   @db.VarChar(150) // e.g. "ریاضی"
+  degree          String   @db.VarChar(150) // e.g. "کارشناسی ارشد ریاضی"
+  experienceYears Int      @default(0) @map("experience_years")
+  bio             String?  @db.Text
+  imageUrl        String?  @map("image_url") @db.VarChar(500)
+  sortOrder       Int      @default(0) @map("sort_order")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user             User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  homeroomClasses  SchoolClass[]
+  classSubjects    ClassSubject[]
+  grades           Grade[]
+  homeworks        Homework[]
+  exams            Exam[]
+  onlineSessions   OnlineSession[]
+  lessonVideos     LessonVideo[]
+
+  @@index([isActive, sortOrder])
+  @@map("teachers")
+}
+
+model Student {
+  id           Int      @id @default(autoincrement())
+  userId       Int?     @unique @map("user_id")
+  firstName    String   @map("first_name") @db.VarChar(100)
+  lastName     String   @map("last_name") @db.VarChar(100)
+  nationalCode String   @unique @map("national_code") @db.VarChar(10)
+  birthDate    DateTime @map("birth_date") @db.Date
+  gradeLevel   Int      @map("grade_level") // CURRENT grade = the `level` code of a GradeLevel (changes every year; the class is in classId)
+  fatherName   String   @map("father_name") @db.VarChar(100)
+  classId      Int?     @map("class_id")
+  isActive     Boolean  @default(true) @map("is_active")
+
+  // ---- Student code (the student's permanent login name), e.g. "1405-1-001" ----
+  // Format: <entryYear>-<entryGrade>-<entrySequence padded to 3 digits>.
+  // It is generated by the BACKEND only and never changes, even when the student moves to a higher grade.
+  // entryGrade is the grade when he ENTERED the school (not the current one, see gradeLevel above).
+  // entrySequence counts students inside (entryYear + entryGrade), so it is only unique together with them.
+  studentCode   String @unique @map("student_code") @db.VarChar(20)
+  entryYear     Int    @map("entry_year")
+  entryGrade    Int    @map("entry_grade") // the `level` code of a GradeLevel when he entered
+  entrySequence Int    @map("entry_sequence")
+
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  class      SchoolClass?    @relation(fields: [classId], references: [id], onDelete: SetNull)
+  parents    ParentStudent[]
+  grades     Grade[]
+  attendance Attendance[]
+  homeworkSubmissions HomeworkSubmission[]
+  examSubmissions     ExamSubmission[]
+
+  @@unique([entryYear, entryGrade, entrySequence])
+  @@index([classId])
+  @@index([gradeLevel])
+  @@map("students")
+}
+
+model Parent {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @unique @map("user_id")
+  firstName String   @map("first_name") @db.VarChar(100)
+  lastName  String   @map("last_name") @db.VarChar(100)
+  phone     String   @unique @db.VarChar(15) // mobile 09xxxxxxxxx; one person = one Parent row, even with several children
+  nationalCode String? @unique @map("national_code") @db.VarChar(10) // login name of the parent (String keeps the leading zero); NULL until the admin enters it - until then the parent logs in with the mobile
+  address   String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  children ParentStudent[]
+
+  @@map("parents")
+}
+
+// Many-to-many link: one parent can have several children,
+// and one child can have two parents (father AND mother, each with his/her own account).
+model ParentStudent {
+  parentId     Int    @map("parent_id")
+  studentId    Int    @map("student_id")
+  relationship String @default("PARENT") @db.VarChar(30) // FATHER / MOTHER / GUARDIAN
+
+  parent  Parent  @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([parentId, studentId])
+  @@index([studentId])
+  @@map("parent_students")
+}
+
+// ============================================================================
+// PART B - Academic structure (classes, subjects, grades, attendance, homework)
+// ============================================================================
+
+/// Dynamic academic grades ("پایه"): each school defines its own list (اول، دوم، ... or هفتم، هشتم، نهم ...).
+/// `level` is the stable internal code that classes / students / subjects / enrollments already store in their `grade_level` columns
+/// (it never changes once created); `name` and `sortOrder` are what the admin edits. No enum, no fixed list in the code.
+model GradeLevel {
+  id        Int      @id @default(autoincrement())
+  level     Int      @unique
+  name      String   @unique @db.VarChar(60)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active") // false = cannot be chosen for NEW classes / enrollments; old data keeps working
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([sortOrder])
+  @@map("grade_levels")
+}
+
+/// Which parts of the site are hidden from the menu / switched off for a ROLE. OWNER-CONTROLLED: set only through modules/owner (never by the school admin). NO row = the part is fully available,
+/// so a new part (or an old database) never starts switched off. The catalogue of parts lives in code (utils/featureModules.ts); only choices are stored here.
+/// hiddenFromMenu: the menu item disappears, the page and its data keep working. disabled: the page and its API are refused for that role (data is never deleted).
+model FeatureSetting {
+  id           Int      @id @default(autoincrement())
+  moduleKey    String   @map("module_key") @db.VarChar(40)
+  role         Role
+  hiddenFromMenu Boolean @default(false) @map("hidden_from_menu")
+  disabled     Boolean  @default(false)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@unique([moduleKey, role])
+  @@map("feature_settings")
+}
+
+/// Identity of THIS installation of MADAR School: exactly one row, created once (by the migration) and never edited from the website.
+/// Each school has its own database, so this id is what MADAR Central will later use to recognise the installation. It is not a school id inside the data.
+model Installation {
+  id             Int      @id @default(1)
+  installationId String   @unique @map("installation_id") @db.VarChar(36)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@map("installation")
+}
+
+model SchoolClass {
+  id                Int      @id @default(autoincrement())
+  name              String   @db.VarChar(100) // e.g. "ششم الف"
+  gradeLevel        Int      @map("grade_level")
+  academicYear      String   @map("academic_year") @db.VarChar(20) // e.g. "1405-1406"
+  homeroomTeacherId Int?     @map("homeroom_teacher_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  homeroomTeacher Teacher?       @relation(fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  students        Student[]
+  classSubjects   ClassSubject[]
+  homeworks       Homework[]
+  exams           Exam[]
+  onlineSessions  OnlineSession[]
+  onlineRooms     OnlineRoom[]
+  lessonVideos    LessonVideo[]
+
+  @@unique([name, academicYear])
+  @@index([gradeLevel])
+  @@map("classes")
+}
+
+model Subject {
+  id         Int      @id @default(autoincrement())
+  title      String   @db.VarChar(100)
+  gradeLevel Int?     @map("grade_level") // null = used in all grades
+  isActive   Boolean  @default(true) @map("is_active") // false = cannot be chosen for NEW lessons / exams (old rows keep working)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  classSubjects ClassSubject[]
+  grades        Grade[]
+  homeworks     Homework[]
+  exams         Exam[]
+  onlineSessions OnlineSession[]
+  lessonVideos  LessonVideo[]
+
+  @@map("subjects")
+}
+
+// Weekly timetable: "class X has subject Y with teacher Z on day D at time T"
+model ClassSubject {
+  id        Int      @id @default(autoincrement())
+  classId   Int      @map("class_id")
+  subjectId Int      @map("subject_id")
+  teacherId Int?     @map("teacher_id")
+  weekday   Weekday?
+  startTime String?  @map("start_time") @db.VarChar(5) // "08:00"
+  endTime   String?  @map("end_time") @db.VarChar(5)
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher Teacher?    @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([classId])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@map("class_subjects")
+}
+
+// Exam timetable: "class X has an exam of subject Y on a date from start to end time"
+// Exam of a class and subject. Created by the admin (timetable only) or by the teacher of that subject.
+// `kind` says how the students answer: MULTIPLE_CHOICE (online questions) or DESCRIPTIVE (they upload a PDF / picture).
+// kind = NULL: only a timetable entry (nothing to take online). The exam can be taken only between startTime and endTime of examDate (Tehran time).
+model Exam {
+  id          Int      @id @default(autoincrement())
+  classId     Int      @map("class_id")
+  subjectId   Int      @map("subject_id")
+  teacherId   Int?     @map("teacher_id") // the teacher who created it (if a teacher did)
+  title       String?  @db.VarChar(200)
+  kind        ExamKind?
+  examDate    DateTime @map("exam_date") @db.Date
+  startTime   String   @map("start_time") @db.VarChar(5)
+  endTime     String   @map("end_time") @db.VarChar(5)
+  description String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher Teacher?    @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  questions   ExamQuestion[]
+  submissions ExamSubmission[]
+  grades      Grade[]
+
+  @@index([classId, examDate])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@map("exams")
+}
+
+enum ExamKind {
+  MULTIPLE_CHOICE
+  DESCRIPTIVE
+}
+
+// A question of a MULTIPLE_CHOICE exam. The correct option is `ExamOption.isCorrect` (never sent to students before they submit).
+model ExamQuestion {
+  id       Int    @id @default(autoincrement())
+  examId   Int    @map("exam_id")
+  text     String @db.VarChar(1000)
+  position Int    @default(1)
+
+  exam    Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  options ExamOption[]
+  answers ExamAnswer[]
+
+  @@index([examId, position])
+  @@map("exam_questions")
+}
+
+model ExamOption {
+  id         Int     @id @default(autoincrement())
+  questionId Int     @map("question_id")
+  text       String  @db.VarChar(500)
+  position   Int     @default(1)
+  isCorrect  Boolean @default(false) @map("is_correct")
+
+  question ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers  ExamAnswer[]
+
+  @@index([questionId])
+  @@map("exam_options")
+}
+
+// One row per (exam, student): the student's whole answer sheet. It is final (sent once).
+// MULTIPLE_CHOICE: the counts and the percent are filled at once by the server. DESCRIPTIVE: the private answer file.
+model ExamSubmission {
+  id           Int      @id @default(autoincrement())
+  examId       Int      @map("exam_id")
+  studentId    Int      @map("student_id")
+  submittedAt  DateTime @default(now()) @map("submitted_at")
+  totalCount   Int?     @map("total_count")
+  correctCount Int?     @map("correct_count")
+  wrongCount   Int?     @map("wrong_count")
+  blankCount   Int?     @map("blank_count")
+  percent      Float?
+  fileName     String?  @map("file_name") @db.VarChar(255)
+  storedFile   String?  @map("stored_file") @db.VarChar(100)
+  fileMime     String?  @map("file_mime") @db.VarChar(50)
+  fileSize     Int?     @map("file_size")
+
+  exam    Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers ExamAnswer[]
+
+  @@unique([examId, studentId])
+  @@index([studentId])
+  @@map("exam_submissions")
+}
+
+// The option a student picked for one question (optionId = NULL: left blank).
+model ExamAnswer {
+  id           Int  @id @default(autoincrement())
+  submissionId Int  @map("submission_id")
+  questionId   Int  @map("question_id")
+  optionId     Int? @map("option_id")
+
+  submission ExamSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   ExamQuestion   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option     ExamOption?    @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@unique([submissionId, questionId])
+  @@index([questionId])
+  @@map("exam_answers")
+}
+
+model Grade {
+  id           Int      @id @default(autoincrement())
+  studentId    Int      @map("student_id")
+  subjectId    Int      @map("subject_id")
+  term         Int      @default(1) // 1 or 2
+  examType     ExamType @default(QUIZ) @map("exam_type")
+  score        Decimal  @db.Decimal(5, 2) // e.g. 19.50
+  recordedById Int?     @map("recorded_by_id") // teacher who entered it
+  examId       Int?     @map("exam_id") // set when the score comes from an ONLINE multiple-choice exam (one row per exam + student); NULL = entered by hand (آزمونک, میان‌ترم ...)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  recordedBy Teacher? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  exam       Exam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
+
+  @@unique([examId, studentId]) // MySQL allows many NULLs, so hand-entered grades are not affected
+  @@index([studentId, term])
+  @@index([subjectId])
+  @@index([recordedById])
+  @@map("grades")
+}
+
+model Attendance {
+  id        Int              @id @default(autoincrement())
+  studentId Int              @map("student_id")
+  date      DateTime         @db.Date
+  status    AttendanceStatus @default(PRESENT)
+  note      String?          @db.VarChar(255)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date]) // one record per student per day
+  @@index([date])
+  @@map("attendance")
+}
+
+model Homework {
+  id          Int      @id @default(autoincrement())
+  classId     Int      @map("class_id")
+  subjectId   Int      @map("subject_id")
+  teacherId   Int?     @map("teacher_id")
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  dueDate     DateTime @map("due_date")
+  isActive    Boolean  @default(true) @map("is_active") // false = hidden from students and parents
+  requiresSubmission Boolean @default(true) @map("requires_submission") // false = students only read it (no answer, no "unanswered" counter)
+  // Optional attachment of the teacher. PRIVATE file (not under /uploads): only served through the API after a permission check.
+  attachmentName String? @map("attachment_name") @db.VarChar(255) // the name the teacher chose, shown to people
+  attachmentFile String? @map("attachment_file") @db.VarChar(100) // random name on the disk
+  attachmentMime String? @map("attachment_mime") @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher Teacher?    @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  submissions HomeworkSubmission[]
+
+  @@index([classId, dueDate])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@map("homeworks")
+}
+
+// A student's answer to a homework. ONE row per (homework, student): sending again replaces the answer.
+model HomeworkSubmission {
+  id         Int      @id @default(autoincrement())
+  homeworkId Int      @map("homework_id")
+  studentId  Int      @map("student_id")
+  note       String?  @db.VarChar(1000)
+  fileName   String?  @map("file_name") @db.VarChar(255)
+  storedFile String?  @map("stored_file") @db.VarChar(100)
+  fileMime   String?  @map("file_mime") @db.VarChar(50)
+  fileSize   Int?     @map("file_size")
+  submittedAt DateTime @default(now()) @map("submitted_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([homeworkId, studentId])
+  @@index([studentId])
+  @@map("homework_submissions")
+}
+
+// An online class: ONE independent session of a class on a date, with a link to an external room (Skyroom, Fanotech, ...).
+// It is NOT the weekly timetable (that is ClassSubject). The link is typed in by hand; no platform API is used yet.
+// startsAt / endsAt are stored in UTC; the application converts them from / to Asia/Tehran (and the Jalali calendar).
+// "Running now" is computed from the times (status = SCHEDULED); only SCHEDULED / CANCELLED / COMPLETED are stored.
+// Cancelled and past sessions are kept (status changes, nothing is deleted); they are removed only when their class is deleted.
+// A session normally uses the FIXED ROOM of its class (roomId -> OnlineRoom): the link and the password live in the room, so changing
+// the room changes it for every session that uses it. joinUrl / accessNote below are LEGACY: they only hold the link that sessions
+// created before rooms existed carried themselves (roomId = NULL for those until the admin attaches them to a room).
+// joinUrl and accessNote are secret: the application sends them only to allowed people and only for SCHEDULED sessions.
+// Rules checked in the application code (MySQL can't express them): endsAt > startsAt, joinUrl is https,
+// a SCHEDULED session needs a teacher who teaches this class. No recordings or media are stored here.
+model OnlineSession {
+  id             Int                 @id @default(autoincrement())
+  title          String              @db.VarChar(200)
+  description    String?             @db.Text
+  classId        Int                 @map("class_id")
+  roomId         Int?                @map("room_id")
+  subjectId      Int?                @map("subject_id")
+  teacherId      Int?                @map("teacher_id")
+  startsAt       DateTime            @map("starts_at")
+  endsAt         DateTime            @map("ends_at")
+  platform       OnlinePlatform
+  platformLabel  String?             @map("platform_label") @db.VarChar(80) // the platform's name when platform = OTHER
+  joinUrl        String?             @map("join_url") @db.VarChar(1000) // legacy: only for sessions without a room
+  accessNote     String?             @map("access_note") @db.VarChar(300) // room password / how to enter
+  externalRoomId String?             @map("external_room_id") @db.VarChar(100) // room id on the platform (future API connection)
+  externalMeta   Json?               @map("external_meta") // technical data from the platform (future API connection)
+  status         OnlineSessionStatus @default(SCHEDULED)
+  cancelReason   String?             @map("cancel_reason") @db.VarChar(300)
+  cancelledAt    DateTime?           @map("cancelled_at")
+  createdById    Int?                @map("created_by_id")
+  updatedById    Int?                @map("updated_by_id")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  class     SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  room      OnlineRoom? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  subject   Subject?    @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacher   Teacher?    @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  createdBy User?       @relation("OnlineSessionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?       @relation("OnlineSessionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([classId, startsAt])
+  @@index([roomId, startsAt])
+  @@index([teacherId, startsAt])
+  @@index([status, startsAt])
+  @@index([startsAt])
+  @@index([subjectId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("online_sessions")
+}
+
+// The FIXED online room of a class on one platform (for example the Skyroom room of "اول الف").
+// The admin creates the room by hand on the provider's site and records its link here once; many OnlineSessions then use it.
+// Only ONE ACTIVE room per (class, platform) may exist. MySQL has no "unique where active" rule, so the database guarantees it with
+// `uniqueActiveKey`: it holds "<classId>:<platform>" while the room is active and NULL when it is not (a unique index allows many NULLs).
+// The application keeps it in step with `isActive` in the same write; a second active room fails with a unique-key error (P2002).
+// A room is never deleted by the application, only switched off (isActive = false), so old sessions keep their room.
+// The link and the password are secret (see OnlineSession): they go only to ADMIN / STAFF with ONLINE_SESSIONS_EDIT and, through
+// the "join" URL, to the teacher / students of an allowed session inside its time window.
+// `platform` never changes after creation; to change platform create another room.
+model OnlineRoom {
+  id              Int            @id @default(autoincrement())
+  classId         Int            @map("class_id")
+  platform        OnlinePlatform
+  platformLabel   String?        @map("platform_label") @db.VarChar(80) // the provider's name when platform = OTHER
+  title           String         @db.VarChar(200)
+  joinUrl         String         @map("join_url") @db.VarChar(1000)
+  accessNote      String?        @map("access_note") @db.VarChar(300)
+  skyroomRoomId   Int?           @map("skyroom_room_id") // numeric room id in the Skyroom account (from getRooms); NULL = personal login links are not used for this room
+  isActive        Boolean        @default(true) @map("is_active")
+  uniqueActiveKey String?        @unique @map("unique_active_key") @db.VarChar(40)
+  createdById     Int?           @map("created_by_id")
+  updatedById     Int?           @map("updated_by_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  class     SchoolClass     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdBy User?           @relation("OnlineRoomCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User?           @relation("OnlineRoomUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  sessions  OnlineSession[]
+
+  @@index([classId, isActive])
+  @@index([skyroomRoomId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("online_rooms")
+}
+
+// ============================================================================
+// PART C - Public website content (everything the site shows comes from here)
+// ============================================================================
+
+// A single row with the general information of the school.
+model SchoolInfo {
+  id            Int      @id @default(autoincrement())
+  name          String   @db.VarChar(150)
+  slogan        String   @db.VarChar(255)
+  shortIntro    String   @map("short_intro") @db.Text
+  about         String   @db.Text
+  philosophy    String   @db.Text
+  address       String   @db.VarChar(500)
+  phone         String   @db.VarChar(50)
+  email         String   @db.VarChar(191)
+  workingHours  String   @map("working_hours") @db.VarChar(255)
+  latitude      Float?
+  longitude     Float?
+  heroImageUrl  String?  @map("hero_image_url") @db.VarChar(500)
+  aboutImageUrl String?  @map("about_image_url") @db.VarChar(500)
+  /// Brand of THIS installation (all optional; see modules/school-info/brand.service.ts for the defaults used when empty):
+  /// short display name (e.g. "نمونه"), school type line (e.g. "دبستان") and logo picture. They are display-only: nothing else refers to them.
+  shortName     String?  @map("short_name") @db.VarChar(100)
+  schoolType    String?  @map("school_type") @db.VarChar(100)
+  logoUrl       String?  @map("logo_url") @db.VarChar(500)
+  /// Theme colours of THIS installation, "#RRGGBB" (owner-only, see config/settingsOwnership.ts). NULL = the product default (#1E3A8A / #F59E0B); see modules/school-info/theme.ts.
+  primaryColor  String?  @map("primary_color") @db.VarChar(7)
+  accentColor   String?  @map("accent_color") @db.VarChar(7)
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("school_info")
+}
+
+model SchoolStatistic {
+  id        Int    @id @default(autoincrement())
+  label     String @db.VarChar(100) // e.g. "دانش‌آموز"
+  value     Int
+  prefix    String? @db.VarChar(10) // e.g. "+" before the number (optional)
+  suffix    String? @db.VarChar(10) // e.g. "+"
+  icon      String? @db.VarChar(50)
+  sortOrder Int    @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active") // only active ones are shown on the public homepage
+
+  @@index([sortOrder])
+  @@map("school_statistics")
+}
+
+model Facility {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(150)
+  description String   @db.Text
+  icon        String?  @db.VarChar(50)
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("facilities")
+}
+
+model NewsCategory {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(100)
+  slug String @unique @db.VarChar(120)
+
+  news News[]
+
+  @@map("news_categories")
+}
+
+model News {
+  id          Int        @id @default(autoincrement())
+  title       String     @db.VarChar(255)
+  slug        String     @unique @db.VarChar(191)
+  summary     String     @db.VarChar(500)
+  content     String     @db.Text
+  imageUrl    String?    @map("image_url") @db.VarChar(500)
+  author      String     @db.VarChar(150)
+  categoryId  Int        @map("category_id")
+  status      NewsStatus @default(DRAFT)
+  publishedAt DateTime?  @map("published_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  category NewsCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@map("news")
+}
+
+model EventCategory {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(100)
+  slug String @unique @db.VarChar(120)
+
+  events Event[]
+
+  @@map("event_categories")
+}
+
+model Event {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  description String   @db.Text
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  eventDate   DateTime @map("event_date") @db.Date
+  startTime   String   @map("start_time") @db.VarChar(5) // "09:00"
+  location    String   @db.VarChar(200)
+  categoryId  Int      @map("category_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category EventCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([eventDate])
+  @@index([categoryId])
+  @@map("events")
+}
+
+model GalleryCategory {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(100)
+  slug String @unique @db.VarChar(120)
+
+  images GalleryImage[]
+
+  @@map("gallery_categories")
+}
+
+model GalleryImage {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(200)
+  description String?   @db.VarChar(500)
+  imageUrl    String    @map("image_url") @db.VarChar(500)
+  takenAt     DateTime? @map("taken_at") @db.Date
+  categoryId  Int       @map("category_id")
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  category GalleryCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId])
+  @@index([takenAt])
+  @@map("gallery_images")
+}
+
+// ============================================================================
+// PART D - Forms sent by visitors
+// ============================================================================
+
+model Enrollment {
+  id                Int              @id @default(autoincrement())
+  firstName         String           @map("first_name") @db.VarChar(100)
+  lastName          String           @map("last_name") @db.VarChar(100)
+  nationalCode      String           @unique @map("national_code") @db.VarChar(10)
+  birthDate         DateTime         @map("birth_date") @db.Date
+  gradeLevel        Int              @map("grade_level") // the `level` code of a GradeLevel
+  fatherName        String           @map("father_name") @db.VarChar(100)
+  parentPhone       String           @map("parent_phone") @db.VarChar(15)
+  parentNationalCode String?         @map("parent_national_code") @db.VarChar(10) // login name of the parent account; required by the form, NULL only for old requests; NOT unique (two children of one parent)
+  address           String           @db.Text
+  previousEducation String?          @map("previous_education") @db.Text
+  notes             String?          @db.Text
+  documents         Json? // list of uploaded document names/URLs (future upload)
+  status            EnrollmentStatus @default(PENDING)
+  adminNote         String?          @map("admin_note") @db.Text
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("enrollments")
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(150)
+  email     String   @db.VarChar(191)
+  phone     String?  @db.VarChar(15)
+  subject   String   @db.VarChar(200)
+  message   String   @db.Text
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isRead, createdAt])
+  @@map("contact_messages")
+}
+
+// A recorded lesson hosted on APARAT. The school stores only TEXT: title, description and the Aparat video id (aparat_hash).
+// No video file / Buffer / Base64 is stored anywhere. The player address is rebuilt from the id in the application (modules/video-library/).
+// Teacher: registers only for a class + lesson he teaches (checked in the application). Students see only isPublished videos of their own class.
+model LessonVideo {
+  id          Int      @id @default(autoincrement())
+  classId     Int      @map("class_id")
+  subjectId   Int      @map("subject_id")
+  teacherId   Int?     @map("teacher_id") // who registered it (or the teacher of that lesson when the admin did); SetNull when the teacher is deleted
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  aparatHash  String   @map("aparat_hash") @db.VarChar(40)
+  isPublished Boolean  @default(true) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher Teacher?    @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([classId, isPublished, createdAt])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@map("lesson_videos")
+}
+
+/// The state of the link between THIS installation and MADAR Central (Task 5). One row (id = 1). It holds NO secret: the installation's private key and
+/// Central's public key live only in .env (MADAR_INSTALLATION_PRIVATE_KEY / MADAR_CENTRAL_PUBLIC_KEY). No row = never connected.
+model CentralLink {
+  id                    Int       @id @default(1)
+  /// CONNECTED | DISCONNECTED | DISABLED (as this installation sees it after its last report to Central)
+  state                 String    @default("DISCONNECTED") @db.VarChar(20)
+  activatedAt           DateTime? @map("activated_at")
+  lastAttemptAt         DateTime? @map("last_attempt_at")
+  lastSuccessAt         DateTime? @map("last_success_at")
+  lastErrorAt           DateTime? @map("last_error_at")
+  /// a short code such as NETWORK, TIMEOUT, UNAUTHORIZED, BAD_RESPONSE_SIGNATURE (never a message that could contain a secret)
+  lastErrorCode         String?   @map("last_error_code") @db.VarChar(40)
+  consecutiveFailures   Int       @default(0) @map("consecutive_failures")
+  /// fingerprint of the Central settings that were applied here (sent back to Central so it can show "in sync")
+  appliedConfigVersion  String?   @map("applied_config_version") @db.VarChar(16)
+  lastSyncAt            DateTime? @map("last_sync_at")
+  /// what the last sync applied / skipped (part names and short reasons only)
+  lastSyncSummary       Json?     @map("last_sync_summary")
+  /// the https address the current logo was downloaded from (so it is not downloaded again for every change)
+  appliedLogoSource     String?   @map("applied_logo_source") @db.VarChar(500)
+  /// "moduleKey:ROLE" pairs that Central switched off here (so only those are switched on again when Central lifts the limit)
+  managedDisabledFeatures Json?   @map("managed_disabled_features")
+  subscriptionStatus    String?   @map("subscription_status") @db.VarChar(20)
+  subscriptionPlan      String?   @map("subscription_plan") @db.VarChar(100)
+  subscriptionEndsAt    DateTime? @map("subscription_ends_at") @db.Date
+  schoolStatus          String?   @map("school_status") @db.VarChar(20)
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@map("central_link")
+}

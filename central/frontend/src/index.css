@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { background: #FBF7EC; }
+body { font-family: "Vazirmatn Variable", Vazirmatn, Tahoma, sans-serif; color: #0F172A; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid #0E9384; outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+input[type="date"] { direction: ltr; text-align: right; }
+.ltr { direction: ltr; unicode-bidi: plaintext; text-align: right; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

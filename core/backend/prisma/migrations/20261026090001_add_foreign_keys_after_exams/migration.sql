@@ -1,0 +1,16 @@
+-- ============================================================================
+-- FIXED (was broken): this migration originally tried to DROP the index that
+-- backs `classes_homeroom_teacher_id_fkey` while that foreign key was still
+-- active, and then re-ADD every foreign key that migration `20261020213811_init`
+-- (and `20261026090000_subjects_active_and_exams` for the two `exams_*` ones)
+-- had already created. On a fresh database this fails immediately:
+--   Error 1553 (42000): Cannot drop index 'classes_homeroom_teacher_id_fkey':
+--   needed in a foreign key constraint
+-- and, had it gotten past that, every following ADD CONSTRAINT would have
+-- failed too with "Duplicate foreign key constraint name" (MySQL 1826).
+--
+-- Nothing in the original version of this migration changed the schema that
+-- `init` had not already created, so there is nothing to apply here: it is
+-- intentionally left empty. Its folder name/timestamp is kept so migration
+-- history and ordering stay intact.
+-- ============================================================================
