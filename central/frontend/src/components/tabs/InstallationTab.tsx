@@ -30,6 +30,7 @@ function ProvisioningSection({ school }: { school: SchoolDetail }) {
     try {
       const r = await provision.mutateAsync({ slug: form.slug.trim(), adminFirstName: form.adminFirstName.trim(), adminLastName: form.adminLastName.trim(), adminUsername: form.adminUsername.trim(), adminPhone: form.adminPhone.trim() || undefined });
       setResult(r);
+      setRebuild(false);
       toast("نصب مدرسه ساخته شد");
     } catch { /* error box below */ }
   }
@@ -43,7 +44,7 @@ function ProvisioningSection({ school }: { school: SchoolDetail }) {
       </div>
       {!q.data.enabled ? (
         <p className="text-sm text-mist">ساخت خودکار نصب در این Central فعال نیست. برای اجرای محلی با Docker راهنمای <code className="ltr">docs/PROVISIONING.md</code> را ببینید.</p>
-      ) : p?.status === "READY" && !result ? (
+      ) : p?.status === "READY" && !result && !rebuild ? (
         <dl>
           <Row label="آدرس سایت مدرسه"><a className="ltr font-bold text-lagoon-dark underline" href={p.url} target="_blank" rel="noreferrer">{p.url}</a></Row>
           <Row label="نامک / کانتینر"><span className="ltr">{p.slug} / {p.containerName}</span></Row>
