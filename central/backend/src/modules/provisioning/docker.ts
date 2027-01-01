@@ -23,16 +23,21 @@ export async function dockerOk(args: string[], what: string, timeoutMs?: number)
   return r.stdout.trim();
 }
 
-export interface ContainerInfo { exists: boolean; running: boolean; labels: Record<string, string> }
+export interface ContainerInfo { exists: boolean; running: boolean; labels: Record<string, string>; env: Record<string, string> }
 
 export async function inspectContainer(name: string): Promise<ContainerInfo> {
   const r = await docker(["inspect", "--format", "{{json .}}", name], 30_000);
-  if (r.code !== 0) return { exists: false, running: false, labels: {} };
+  if (r.code !== 0) return { exists: false, running: false, labels: {}, env: {} };
   try {
-    const j = JSON.parse(r.stdout) as { State?: { Running?: boolean }; Config?: { Labels?: Record<string, string> } };
-    return { exists: true, running: !!j.State?.Running, labels: j.Config?.Labels ?? {} };
+    const j = JSON.parse(r.stdout) as { State?: { Running?: boolean }; Config?: { Labels?: Record<string, string>; Env?: string[] } };
+    const env: Record<string, string> = {};
+    for (const line of j.Config?.Env ?? []) {
+      const i = line.indexOf("=");
+      if (i > 0) env[line.slice(0, i)] = line.slice(i + 1);
+    }
+    return { exists: true, running: !!j.State?.Running, labels: j.Config?.Labels ?? {}, env };
   } catch {
-    return { exists: true, running: false, labels: {} };
+    return { exists: true, running: false, labels: {}, env: {} };
   }
 }
 

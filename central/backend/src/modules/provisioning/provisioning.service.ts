@@ -109,7 +109,8 @@ export async function provisionSchool(owner: Owner, schoolId: number, input: unk
   const claimed = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM schools WHERE id = ${schoolId} FOR UPDATE`;
     const existing = await tx.schoolProvisioning.findUnique({ where: { schoolId } });
-    if (existing?.status === "READY") return { row: existing, alreadyReady: true as const };
+    // READY may be provisioned again = rebuild the container from the current Core image
+    // (upgrade path). Database, volume and admin are preserved; only the container is recreated.
     if (existing?.status === "PROVISIONING" && Date.now() - existing.startedAt.getTime() < 30 * 60_000)
       throw ApiError.conflict("ساخت نصب این مدرسه همین حالا در حال انجام است؛ کمی صبر کنید", "PROVISIONING_IN_PROGRESS");
     if (existing && existing.slug !== v.slug)
@@ -132,8 +133,16 @@ export async function provisionSchool(owner: Owner, schoolId: number, input: unk
   if (claimed.alreadyReady) return { ...dto(claimed.row), temporaryPassword: null, adminAlreadyExisted: true, alreadyReady: true };
 
   const row = claimed.row;
-  const dbPassword = newSecret();
-  const jwtSecret = newSecret();
+  // Rebuild/upgrade: reuse the existing container's secrets so school users stay
+  // logged in and the database password does not rotate. Secrets are read from
+  // the school's own container only and are never stored in Central.
+  const previous = await inspectContainer(names.containerName);
+  const previousDbPassword = (() => {
+    try { return previous.env.DATABASE_URL ? decodeURIComponent(new URL(previous.env.DATABASE_URL).password) : ""; } catch { return ""; }
+  })();
+  const reuse = previous.exists && previous.labels["madar.school-id"] === String(schoolId);
+  const dbPassword = reuse && previousDbPassword ? previousDbPassword : newSecret();
+  const jwtSecret = reuse && previous.env.JWT_SECRET ? previous.env.JWT_SECRET : newSecret();
   let activationCode: string | null = null;
   let temporaryPassword: string | null = null;
   let adminAlreadyExisted = false;
