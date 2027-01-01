@@ -250,6 +250,7 @@ export default function AdminHomepage() {
       ) : (
         <div className="space-y-6">
           {!data.can.editImage && !data.can.editStats && <NoAccessNote>شما فقط اجازهٔ مشاهده دارید.</NoAccessNote>}
+          <NoAccessNote>اطلاعات اصلی مدرسه (نام، شعار، متن‌های سایت، نشانی، تلفن، نام مدیر و سابقهٔ کار) توسط مالک در پنل مرکزی MADAR مدیریت می‌شود و به‌صورت خودکار روی سایت اعمال می‌شود؛ در این پنل قابل ویرایش نیست.</NoAccessNote>
           <HeroImageSection current={data.heroImageUrl} usesDefault={data.usesDefaultImage} canEdit={data.can.editImage} />
           <StatsSection stats={data.stats} maxStats={data.maxStats} canEdit={data.can.editStats} />
         </div>

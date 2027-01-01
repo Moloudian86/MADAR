@@ -10,6 +10,7 @@ import { initialSchoolInfoData } from "../school-info/initialInfo";
 import { readCentralStatus } from "../central/centralStatus";
 import { adminView, saveSetting } from "../panel/featureSettings.service";
 import { buildInstallationReport } from "./centralReport";
+import { ensureDefaultContent } from "./defaultContent";
 import { OwnerBrandInput, ownerBrandSchema } from "./ownerBrand";
 
 /**
@@ -38,17 +39,23 @@ export async function getInstallationId(): Promise<string> {
  * An existing row is only updated, exactly as before. `created` tells which of the two happened.
  */
 export async function setBrand(input: OwnerBrandInput) {
-  const data = ownerBrandSchema.parse(input);
-  if (!Object.keys(data).length) throw ApiError.badRequest("هیچ فیلدی برای تغییر داده نشده است");
+  const { experienceYears, ...data } = ownerBrandSchema.parse(input);
+  if (!Object.keys(data).length && experienceYears === undefined) throw ApiError.badRequest("هیچ فیلدی برای تغییر داده نشده است");
   if (data.logoUrl && !logoFileExists(data.logoUrl, env.uploadsDir)) throw ApiError.badRequest("فایل لوگو در پوشهٔ uploads پیدا نشد؛ ابتدا تصویر را در آن قرار دهید");
   const info = await prisma.schoolInfo.findFirst({ orderBy: { id: "asc" } });
+  if (experienceYears !== undefined && experienceYears !== null) {
+    // "Years of experience" is a homepage statistic managed by the owner in Central.
+    const stat = await prisma.schoolStatistic.findFirst({ where: { label: "سال تجربه" } });
+    if (stat) await prisma.schoolStatistic.update({ where: { id: stat.id }, data: { value: experienceYears, isActive: true } });
+    else await prisma.schoolStatistic.create({ data: { label: "سال تجربه", value: experienceYears, suffix: "+", icon: "calendar", sortOrder: 3 } });
+  }
   if (!info) {
     const initial = initialSchoolInfoData(data);
     if (!initial.ok) throw ApiError.badRequest(initial.message);
     await prisma.schoolInfo.create({ data: initial.data });
     return { ...(await getBrand()), created: true as const };
   }
-  await prisma.schoolInfo.update({ where: { id: info.id }, data });
+  if (Object.keys(data).length) await prisma.schoolInfo.update({ where: { id: info.id }, data });
   return { ...(await getBrand()), created: false as const };
 }
 
@@ -59,8 +66,12 @@ export async function setBrand(input: OwnerBrandInput) {
 export async function initializeSchool(input: OwnerBrandInput) {
   const installationId = await getInstallationId();
   const existing = await prisma.schoolInfo.findFirst({ orderBy: { id: "asc" } });
-  if (existing) return { created: false as const, installationId, brand: await getBrand() };
+  if (existing) {
+    await ensureDefaultContent(); // categories/default photos for installs created before they existed; never overwrites
+    return { created: false as const, installationId, brand: await getBrand() };
+  }
   const { created, ...brand } = await setBrand(input);
+  await ensureDefaultContent();
   return { created, installationId, brand };
 }
 

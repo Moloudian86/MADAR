@@ -22,7 +22,7 @@ eq("no name -> refused with the clear message", none, { ok: false, message: NAME
 eq("blank name -> refused", initialSchoolInfoData({ name: "   " }), { ok: false, message: NAME_REQUIRED_MESSAGE });
 eq("only colours, no name -> refused", initialSchoolInfoData({ primaryColor: "#0B6E4F" }).ok, false);
 const only = initialSchoolInfoData({ name: "  مدرسهٔ نمونه  " });
-eq("name only: it is trimmed, every other text is EMPTY (no invented text)", only, { ok: true, data: { name: "مدرسهٔ نمونه", slogan: "", shortIntro: "", about: "", philosophy: "", address: "", phone: "", email: "", workingHours: "" } });
+eq("name only: trimmed, generic default texts with the school name, no invented contact info", only.ok && [only.data.name, only.data.slogan.includes("مدرسهٔ نمونه"), only.data.about.length > 20, only.data.storyText?.includes("|"), only.data.heroImageUrl, only.data.phone, only.data.email, only.data.address], ["مدرسهٔ نمونه", true, true, true, "/uploads/school.jpg", "", "", ""]);
 const full = initialSchoolInfoData({ name: "X", shortName: "ایکس", schoolType: "دبیرستان", logoUrl: "/uploads/l.png", primaryColor: "#0B6E4F", accentColor: null });
 eq("optional owner fields are kept; an explicit null stays null", full.ok && [full.data.shortName, full.data.schoolType, full.data.logoUrl, full.data.primaryColor, full.data.accentColor], ["ایکس", "دبیرستان", "/uploads/l.png", "#0B6E4F", null]);
 eq("fields the owner did not give are not in the row at all", only.ok && ["shortName", "schoolType", "logoUrl", "primaryColor", "accentColor"].some((k) => k in only.data), false);
@@ -90,7 +90,7 @@ eq("home page has no invented statistics fallback", /SAFE_STATS|HomepageStat/.te
 const initSrc = read(path.join(backendRoot, "src/scripts/initSchool.ts"));
 eq("init:school: no direct database write, no seed / demo / password code", [/\.(create|createMany|upsert|update|delete)\(/.test(initSrc), /seed|demoAccounts|bcrypt|createUser|passwordHash/i.test(initSrc.replace(/\/\*[\s\S]*?\*\//g, ""))], [false, false]);
 const ownerSrc = read(path.join(backendRoot, "src/modules/owner/owner.service.ts"));
-eq("owner service creates only the school record and the installation id (nothing else)", (ownerSrc.match(/prisma\.(\w+)\.create\(/g) ?? []).sort(), ["prisma.installation.create(", "prisma.schoolInfo.create("]);
+eq("owner service creates only school record, installation id and the experience statistic", (ownerSrc.match(/prisma\.(\w+)\.create\(/g) ?? []).sort(), ["prisma.installation.create(", "prisma.schoolInfo.create(", "prisma.schoolStatistic.create("]);
 
 // (3) sample / demo data: only prisma/seed.ts + seedAcademic.ts + demoAccounts.ts, started by hand; Prisma never runs them by itself
 const pkg = JSON.parse(read(path.join(backendRoot, "package.json")));

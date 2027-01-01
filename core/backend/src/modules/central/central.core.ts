@@ -17,7 +17,13 @@ export type LinkState = "CONNECTED" | "DISCONNECTED" | "DISABLED";
 const hex6 = z.string().regex(/^#[0-9A-F]{6}$/).nullable();
 /** What Central may send. Strict: an unknown part is refused instead of being guessed. */
 export const coreConfigSchema = z.object({
-  school: z.object({ name: z.string().min(2).max(150), shortName: z.string().max(100).nullable(), schoolType: z.string().max(100).nullable(), logoUrl: z.string().max(500).nullable() }).strict(),
+  school: z.object({
+    name: z.string().min(2).max(150), shortName: z.string().max(100).nullable(), schoolType: z.string().max(100).nullable(), logoUrl: z.string().max(500).nullable(),
+    slogan: z.string().max(255), shortIntro: z.string().max(3000), about: z.string().max(10000), philosophy: z.string().max(10000),
+    storyText: z.string().max(10000), address: z.string().max(500), phone: z.string().max(50), email: z.string().max(191),
+    workingHours: z.string().max(255), principalName: z.string().max(120).nullable(),
+    experienceYears: z.number().int().min(0).max(200).nullable(),
+  }).strict(),
   theme: z.object({ primaryColor: hex6, accentColor: hex6 }).strict(),
   features: z.object({ disabled: z.array(z.object({ moduleKey: z.string().min(1).max(40), role: z.enum(["ADMIN", "STAFF", "TEACHER", "STUDENT", "PARENT"]) }).strict()).max(500) }).strict(),
   subscription: z.object({ status: z.enum(["TRIAL", "ACTIVE", "EXPIRED", "CANCELLED"]), planName: z.string().max(100).nullable(), startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().nullable(),

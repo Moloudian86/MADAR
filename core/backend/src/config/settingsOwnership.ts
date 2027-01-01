@@ -11,10 +11,12 @@
  */
 export const OWNER_CONTROLLED_CODE = "OWNER_CONTROLLED";
 
-export const SCHOOL_INFO_OWNER_FIELDS = ["name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor"] as const;
-export const SCHOOL_INFO_SCHOOL_FIELDS = [
-  "slogan", "shortIntro", "about", "philosophy", "address", "phone", "email", "workingHours", "latitude", "longitude", "heroImageUrl", "aboutImageUrl",
+export const SCHOOL_INFO_OWNER_FIELDS = [
+  "name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor",
+  // Main school info + website texts: managed by the owner in MADAR Central and synced here.
+  "slogan", "shortIntro", "about", "philosophy", "storyText", "address", "phone", "email", "workingHours", "principalName",
 ] as const;
+export const SCHOOL_INFO_SCHOOL_FIELDS = ["latitude", "longitude", "heroImageUrl", "aboutImageUrl"] as const;
 export const SCHOOL_INFO_SYSTEM_FIELDS = ["id", "updatedAt"] as const;
 
 export const SETTINGS_OWNERSHIP = {
@@ -27,7 +29,7 @@ export const SETTINGS_OWNERSHIP = {
   /** The unique id of this installation. */
   installationIdentity: { owner: "OWNER", where: "installation table (never editable, never shown on the website)" },
   /** Address, phone, texts of the website, homepage pictures ... */
-  schoolInfoOperational: { owner: "SCHOOL", where: "school_info (the fields in SCHOOL_INFO_SCHOOL_FIELDS)" },
+  schoolInfoOperational: { owner: "SCHOOL", where: "school_info pictures/coords only; main info and texts are OWNER (Central)" },
   /** Classes, teachers, students, grades, timetable, exams, homework, news ... */
   educationalData: { owner: "SCHOOL", where: "all other tables" },
 } as const;

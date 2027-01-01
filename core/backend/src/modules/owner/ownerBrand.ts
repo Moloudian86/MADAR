@@ -30,6 +30,18 @@ export const ownerBrandSchema = z
     logoUrl: logoUrlSchema.nullish(),
     primaryColor: colorField(primaryColorProblem),
     accentColor: colorField(accentColorProblem),
+    // Main info + website texts (owner/Central-managed, synced to the installation).
+    slogan: z.string().trim().max(255).optional(),
+    shortIntro: z.string().trim().max(3000).optional(),
+    about: z.string().trim().max(10000).optional(),
+    philosophy: z.string().trim().max(10000).optional(),
+    storyText: z.string().trim().max(10000).nullish().transform((v) => v || null),
+    address: z.string().trim().max(500).optional(),
+    phone: z.string().trim().max(50).optional(),
+    email: z.string().trim().max(191).optional(),
+    workingHours: z.string().trim().max(255).optional(),
+    principalName: z.string().trim().max(120).nullish().transform((v) => v || null),
+    experienceYears: z.number().int().min(0).max(200).nullish(),
   })
   .partial()
   .strict();

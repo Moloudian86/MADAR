@@ -19,6 +19,14 @@ export const createSchoolSchema = z
     contactEmail: optionalEmail,
     notes: optionalText(2000),
     logoUrl: logoUrlField,
+    slogan: optionalText(255),
+    shortIntro: optionalText(3000),
+    about: optionalText(10000),
+    philosophy: optionalText(10000),
+    storyText: optionalText(10000),
+    workingHours: optionalText(255),
+    principalName: optionalText(120),
+    experienceYears: z.number().int().min(0).max(200).nullish(),
     primaryColor: primaryColorField,
     accentColor: accentColorField,
   })
@@ -38,5 +46,7 @@ export const listQuery = pageQuery.extend({
 export const SCHOOL_FIELD_LABELS: Record<string, string> = {
   name: "نام مدرسه", shortName: "نام کوتاه", schoolType: "نوع مدرسه", phone: "تلفن", email: "ایمیل", address: "نشانی", city: "شهر",
   contactName: "نام مسئول", contactPhone: "تلفن مسئول", contactEmail: "ایمیل مسئول", notes: "یادداشت", logoUrl: "لوگو", primaryColor: "رنگ اصلی", accentColor: "رنگ تأکیدی",
+  slogan: "شعار مدرسه", shortIntro: "متن معرفی کوتاه", about: "درباره مدرسه", philosophy: "فلسفهٔ تربیتی", storyText: "متن انیمیشن اسکرول",
+  workingHours: "ساعت کاری", principalName: "نام مدیر مدرسه", experienceYears: "سابقهٔ کار (سال)",
 };
 export const SCHOOL_STATUS_LABELS: Record<(typeof SCHOOL_STATUSES)[number], string> = { PENDING: "در انتظار فعال‌سازی", ACTIVE: "فعال", SUSPENDED: "تعلیق", INACTIVE: "غیرفعال" };

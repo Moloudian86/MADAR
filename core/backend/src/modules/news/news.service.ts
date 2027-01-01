@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { NewsStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { ApiError } from "../../utils/ApiError";
@@ -69,7 +70,7 @@ export async function adminList(q: { page: number; limit: number; status?: NewsS
 }
 
 export function create(input: Prisma.NewsUncheckedCreateInput) {
-  const data = { ...input, slug: input.slug ?? `news-${Date.now()}` };
+  const data = { ...input, slug: input.slug ?? `news-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}` };
   if (data.status === NewsStatus.PUBLISHED && !data.publishedAt) data.publishedAt = new Date();
   return prisma.news.create({ data });
 }

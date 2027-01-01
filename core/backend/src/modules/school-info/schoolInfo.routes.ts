@@ -17,20 +17,14 @@ export const schoolInfoRouter = Router();
  */
 const updateSchema = z
   .object({
-    slogan: z.string().trim().min(2).max(255),
-    shortIntro: z.string().trim().min(10).max(3000),
-    about: z.string().trim().min(10).max(10000),
-    philosophy: z.string().trim().min(10).max(10000),
-    address: z.string().trim().min(5).max(500),
-    phone: z.string().trim().min(5).max(50),
-    email: z.string().trim().toLowerCase().email().max(191),
-    workingHours: z.string().trim().min(2).max(255),
+    // Only pictures/coords remain school-managed; main info and texts are owner-managed in Central (403 if sent).
     latitude: z.coerce.number().min(-90).max(90).nullish(),
     longitude: z.coerce.number().min(-180).max(180).nullish(),
     heroImageUrl: imageUrlSchema.nullish(),
     aboutImageUrl: imageUrlSchema.nullish(),
   })
-  .partial();
+  .partial()
+  .strict();
 
 // The school has exactly one "info" row.
 schoolInfoRouter.get(

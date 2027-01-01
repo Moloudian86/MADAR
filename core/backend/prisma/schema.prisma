@@ -636,6 +636,10 @@ model SchoolInfo {
   schoolType    String?  @map("school_type") @db.VarChar(100)
   logoUrl       String?  @map("logo_url") @db.VarChar(500)
   /// Theme colours of THIS installation, "#RRGGBB" (owner-only, see config/settingsOwnership.ts). NULL = the product default (#1E3A8A / #F59E0B); see modules/school-info/theme.ts.
+  /// Owner-managed main info (synced from MADAR Central): principal name and the scroll-story text
+  /// (one stage per line: "title | text"). NULL/empty = generic defaults are shown.
+  principalName String?  @map("principal_name") @db.VarChar(120)
+  storyText     String?  @map("story_text") @db.Text
   primaryColor  String?  @map("primary_color") @db.VarChar(7)
   accentColor   String?  @map("accent_color") @db.VarChar(7)
   updatedAt     DateTime @updatedAt @map("updated_at")

@@ -25,6 +25,8 @@ export interface Brand {
     shortName: string;
     /** the line under the logo, e.g. "دبستان" (null = none) */
     schoolType: string | null;
+    /** header slogan line (owner-managed in Central; empty = none) */
+    slogan: string;
     /** schoolType + shortName, used for the browser tab title, e.g. "دبستان نمونه" */
     displayName: string;
     /** uploaded logo picture (null = the default mark) */
@@ -34,7 +36,7 @@ export interface Brand {
   };
 }
 
-export interface BrandRow { name: string; shortName: string | null; schoolType: string | null; logoUrl: string | null; primaryColor?: string | null; accentColor?: string | null }
+export interface BrandRow { name: string; shortName: string | null; schoolType: string | null; logoUrl: string | null; primaryColor?: string | null; accentColor?: string | null; slogan?: string | null }
 
 const clean = (v: string | null | undefined) => (v ?? "").trim();
 
@@ -42,7 +44,7 @@ const clean = (v: string | null | undefined) => (v ?? "").trim();
 export function resolveBrand(row: BrandRow | null): Brand {
   const theme = resolveTheme(row);
   if (!row || !clean(row.name)) {
-    return { product: { name: product.name }, theme, school: { name: product.name, shortName: product.name, schoolType: null, displayName: product.name, logoUrl: null, configured: false } };
+    return { product: { name: product.name }, theme, school: { name: product.name, shortName: product.name, schoolType: null, slogan: "", displayName: product.name, logoUrl: null, configured: false } };
   }
   const name = clean(row.name);
   const shortName = clean(row.shortName) || name;
@@ -50,12 +52,12 @@ export function resolveBrand(row: BrandRow | null): Brand {
   return {
     product: { name: product.name },
     theme,
-    school: { name, shortName, schoolType, displayName: [schoolType, shortName].filter(Boolean).join(" "), logoUrl: isInternalLogoUrl(clean(row.logoUrl)) ? clean(row.logoUrl) : null, configured: true },
+    school: { name, shortName, schoolType, slogan: clean(row.slogan), displayName: [schoolType, shortName].filter(Boolean).join(" "), logoUrl: isInternalLogoUrl(clean(row.logoUrl)) ? clean(row.logoUrl) : null, configured: true },
   };
 }
 
 /** The school has exactly one info row (same rule as GET /school-info). */
 export async function getBrand(): Promise<Brand> {
-  const row = await prisma.schoolInfo.findFirst({ orderBy: { id: "asc" }, select: { name: true, shortName: true, schoolType: true, logoUrl: true, primaryColor: true, accentColor: true } });
+  const row = await prisma.schoolInfo.findFirst({ orderBy: { id: "asc" }, select: { name: true, shortName: true, schoolType: true, logoUrl: true, primaryColor: true, accentColor: true, slogan: true } });
   return resolveBrand(row);
 }

@@ -38,7 +38,7 @@ export default function Footer() {
         </div>
       </div>
       <p className="border-t border-white/15 py-4 text-center text-xs text-white/60">
-        نسخهٔ آزمایشی - اطلاعات نمایش‌داده‌شده نمونه و ساختگی است
+        © {info?.name ?? "مدرسه"} — همهٔ حقوق محفوظ است
       </p>
     </footer>
   );

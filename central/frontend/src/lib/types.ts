@@ -15,6 +15,8 @@ export interface School {
   contactName: string; contactPhone: string | null; contactEmail: string | null; notes: string | null; status: SchoolStatus;
   installationId: string | null; productVersion: string | null; schemaVersion: string | null; lastReportAt: string | null;
   logoUrl?: string | null; primaryColor?: string | null; accentColor?: string | null;
+  slogan?: string | null; shortIntro?: string | null; about?: string | null; philosophy?: string | null; storyText?: string | null;
+  workingHours?: string | null; principalName?: string | null; experienceYears?: number | null;
   createdAt: string; updatedAt: string; subscription: SubscriptionView | null;
 }
 export interface SchoolDetail extends School { disabledFeatureCount: number; activationCodeCount: number }
@@ -22,6 +24,8 @@ export interface SchoolInput {
   name: string; shortName: string; schoolType: string; phone: string; email: string; address: string; city: string;
   contactName: string; contactPhone: string; contactEmail: string; notes: string;
   logoUrl: string; primaryColor: string; accentColor: string;
+  slogan: string; shortIntro: string; about: string; philosophy: string; storyText: string;
+  workingHours: string; principalName: string; experienceYears: string;
 }
 export interface FeatureModule { key: string; label: string; roles: { role: FeatureRole; enabled: boolean }[]; enabledCount: number; totalCount: number; fullyDisabled: boolean }
 export interface FeaturesView { modules: FeatureModule[]; summary: { enabledPairs: number; totalPairs: number; disabledPairs: number; fullyDisabledModules: string[] } }

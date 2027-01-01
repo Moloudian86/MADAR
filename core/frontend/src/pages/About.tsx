@@ -62,6 +62,8 @@ export default function About() {
               <dl className="grid gap-4 rounded-2xl bg-white p-6 text-sm ring-1 ring-primary/10 md:grid-cols-2">
                 <div><dt className="font-bold text-primary">نشانی</dt><dd className="mt-1 text-ink/75">{info.address}</dd></div>
                 <div><dt className="font-bold text-primary">ساعت کاری</dt><dd className="mt-1 text-ink/75">{info.workingHours}</dd></div>
+                {info.principalName && <div><dt className="font-bold text-primary">مدیر مدرسه</dt><dd className="mt-1 text-ink/75">{info.principalName}</dd></div>}
+                {info.phone && <div><dt className="font-bold text-primary">تلفن</dt><dd className="mt-1 text-ink/75" dir="ltr">{info.phone}</dd></div>}
               </dl>
             </Reveal>
           </>

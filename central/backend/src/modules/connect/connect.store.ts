@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { logSystemEvent } from "../activity/activity.service";
 import { effectiveStatus } from "../schools/subscriptionStatus";
+import { defaultSchoolTexts } from "../schools/defaultTexts";
 import { formatDay } from "../../utils/dates";
 import type { ActivateFailure, ConnectStore, CoreConfig } from "./connect.core";
 
@@ -55,8 +56,16 @@ export const prismaConnectStore: ConnectStore = {
   async buildConfig(schoolId, now): Promise<CoreConfig> {
     const s = await prisma.school.findUniqueOrThrow({ where: { id: schoolId }, include: { subscription: true, disabledFeatures: true } });
     const disabled = s.disabledFeatures.map((f) => ({ moduleKey: f.moduleKey, role: f.role as string })).sort((a, b) => (a.moduleKey + a.role).localeCompare(b.moduleKey + b.role));
+    const d = defaultSchoolTexts(s.name);
     return {
-      school: { name: s.name, shortName: s.shortName, schoolType: s.schoolType, logoUrl: s.logoUrl },
+      school: {
+        name: s.name, shortName: s.shortName, schoolType: s.schoolType, logoUrl: s.logoUrl,
+        slogan: s.slogan || d.slogan, shortIntro: s.shortIntro || d.shortIntro, about: s.about || d.about,
+        philosophy: s.philosophy || d.philosophy, storyText: s.storyText || d.storyText,
+        address: s.address ?? "", phone: s.phone, email: s.email ?? "",
+        workingHours: s.workingHours || d.workingHours,
+        principalName: s.principalName, experienceYears: s.experienceYears,
+      },
       theme: { primaryColor: s.primaryColor, accentColor: s.accentColor },
       features: { disabled },
       subscription: s.subscription ? { status: effectiveStatus(s.subscription, now), planName: s.subscription.planName, startsAt: formatDay(s.subscription.startsAt), endsAt: formatDay(s.subscription.endsAt) } : null,

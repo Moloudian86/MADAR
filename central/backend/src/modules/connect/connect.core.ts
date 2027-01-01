@@ -12,7 +12,12 @@ export type ConnectionStatus = "CONNECTED" | "DISCONNECTED";
 
 /** The settings Central sends to an installation. Only this: identity, branding, contract limits, subscription facts. Never anything about people. */
 export interface CoreConfig {
-  school: { name: string; shortName: string | null; schoolType: string | null; logoUrl: string | null };
+  school: {
+    name: string; shortName: string | null; schoolType: string | null; logoUrl: string | null;
+    slogan: string; shortIntro: string; about: string; philosophy: string; storyText: string;
+    address: string; phone: string; email: string; workingHours: string;
+    principalName: string | null; experienceYears: number | null;
+  };
   theme: { primaryColor: string | null; accentColor: string | null };
   features: { disabled: { moduleKey: string; role: string }[] };
   subscription: { status: string; planName: string | null; startsAt: string; endsAt: string } | null;

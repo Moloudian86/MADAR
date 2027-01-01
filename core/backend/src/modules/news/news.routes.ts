@@ -47,7 +47,7 @@ newsRouter.post(
 
     const news = await service.create({
       ...input,
-      slug: input.slug ?? `news-${Date.now()}`
+      slug: input.slug ?? `news-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
     });
 
     sendSuccess(res, news, { status: 201, message: "خبر ثبت شد" });

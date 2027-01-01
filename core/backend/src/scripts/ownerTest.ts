@@ -27,7 +27,7 @@ const owner = [...SCHOOL_INFO_OWNER_FIELDS] as string[], school = [...SCHOOL_INF
 const classified = [...owner, ...school, ...system];
 ok(`school_info has ${columns.length} columns and each one is classified`, columns.every((c) => classified.includes(c)), "unclassified: " + columns.filter((c) => !classified.includes(c)).join(","));
 ok("no column is listed twice or listed but missing from the schema", new Set(classified).size === classified.length && classified.every((c) => columns.includes(c)));
-ok("owner fields are exactly name, shortName, schoolType, logoUrl, primaryColor, accentColor", JSON.stringify(owner) === JSON.stringify(["name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor"]));
+ok("owner fields are identity + main info/texts (Central-managed)", JSON.stringify(owner) === JSON.stringify(["name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor", "slogan", "shortIntro", "about", "philosophy", "storyText", "address", "phone", "email", "workingHours", "principalName"]));
 
 // ---- 2. the server-side wall
 const refuses = (body: unknown) => { try { rejectOwnerControlledFields(body, SCHOOL_INFO_OWNER_FIELDS); return null; } catch (e: any) { return e; } };
@@ -41,7 +41,7 @@ const parse = (v: unknown) => ownerBrandSchema.safeParse(v);
 ok("owner brand: name must be at least 2 characters", !parse({ name: "x" }).success && parse({ name: "مدرسه" }).success);
 ok("owner brand: empty short name / type become null (= not set)", (() => { const r = parse({ shortName: "", schoolType: "  " }); return r.success && r.data.shortName === null && r.data.schoolType === null; })());
 ok("owner brand: logo must be an internal upload, null removes it", parse({ logoUrl: "/uploads/a.png" }).success && parse({ logoUrl: null }).success && !parse({ logoUrl: "https://evil.example/a.png" }).success);
-ok("owner brand: unknown fields are refused (strict)", !parse({ name: "مدرسه", slogan: "x" }).success);
+ok("owner brand: unknown fields are refused (strict); owner texts are accepted", !parse({ name: "مدرسه", notAField: "x" }).success && parse({ name: "مدرسه", slogan: "شعار" }).success);
 ok("owner brand: colours are #RRGGBB, saved in capitals", (() => { const r = parse({ primaryColor: "#0b6e4f", accentColor: "#fb923c" }); return r.success && r.data.primaryColor === "#0B6E4F" && r.data.accentColor === "#FB923C"; })());
 ok("owner brand: empty / null colour = back to the product default", (() => { const r = parse({ primaryColor: "", accentColor: null }); return r.success && r.data.primaryColor === null && r.data.accentColor === null; })());
 ok("owner brand: malformed colours are refused", ["red", "#123", "1E3A8A", "#GGGGGG", "rgb(1,2,3)"].every((c) => !parse({ primaryColor: c }).success && !parse({ accentColor: c }).success));

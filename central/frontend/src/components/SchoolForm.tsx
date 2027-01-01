@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { SchoolInput } from "../lib/types";
 import { Button, ErrorBox, Field, fieldErrors, inputClass } from "./ui";
 
-export const emptySchool: SchoolInput = { name: "", shortName: "", schoolType: "", phone: "", email: "", address: "", city: "", contactName: "", contactPhone: "", contactEmail: "", notes: "", logoUrl: "", primaryColor: "", accentColor: "" };
+export const emptySchool: SchoolInput = { name: "", shortName: "", schoolType: "", phone: "", email: "", address: "", city: "", contactName: "", contactPhone: "", contactEmail: "", notes: "", logoUrl: "", primaryColor: "", accentColor: "", slogan: "", shortIntro: "", about: "", philosophy: "", storyText: "", workingHours: "", principalName: "", experienceYears: "" };
 
 const faDigits = (s: string) => s.replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 const PHONE = /^[0-9+\-() ]{5,30}$/;
@@ -38,7 +38,7 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
     setErrors(local);
     if (Object.keys(local).length) return;
     setBusy(true);
-    try { await onSubmit({ ...v, name: v.name.trim() }); }
+    try { await onSubmit({ ...v, name: v.name.trim(), experienceYears: v.experienceYears.trim() ? Number(v.experienceYears) : null } as unknown as SchoolInput); }
     catch (err) { setErrors(fieldErrors(err)); setServerError(err); }
     finally { setBusy(false); }
   }
@@ -71,6 +71,33 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
         <div className="sm:col-span-2">{text("logoUrl", "نشانی لوگو (https)", { ltr: true, hint: "تصویر PNG، JPEG یا WEBP تا ۵۱۲ کیلوبایت؛ خالی = لوگوی پیش‌فرض" })}</div>
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-base font-extrabold text-navy">اطلاعات اصلی و متن‌های سایت مدرسه</legend>
+        {text("slogan", "شعار مدرسه (متن هدر سایت)", { hint: "خالی = متن پیش‌فرض با نام مدرسه" })}
+        {text("workingHours", "ساعت کاری", { hint: "مثلاً شنبه تا چهارشنبه، ۷:۳۰ تا ۱۴:۰۰" })}
+        {text("principalName", "نام مدیر مدرسه")}
+        {text("experienceYears", "سابقهٔ کار مدرسه (سال)", { ltr: true, type: "number", hint: "در آمار صفحهٔ اصلی سایت نمایش داده می‌شود" })}
+        <div className="sm:col-span-2">
+          <Field label="متن معرفی کوتاه (زیر شعار در صفحهٔ اصلی)" error={errors.shortIntro}>
+            {(id) => <textarea id={id} rows={2} value={v.shortIntro} onChange={set("shortIntro")} className={inputClass} />}
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="دربارهٔ مدرسه" error={errors.about} hint="هر پاراگراف با یک خط خالی جدا شود">
+            {(id) => <textarea id={id} rows={4} value={v.about} onChange={set("about")} className={inputClass} />}
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="فلسفهٔ تربیتی" error={errors.philosophy}>
+            {(id) => <textarea id={id} rows={3} value={v.philosophy} onChange={set("philosophy")} className={inputClass} />}
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="متن انیمیشن اسکرول صفحهٔ اصلی" error={errors.storyText} hint="هر مرحله در یک خط: عنوان | متن — خالی = متن پیش‌فرض با نام مدرسه">
+            {(id) => <textarea id={id} rows={5} value={v.storyText} onChange={set("storyText")} className={inputClass} />}
+          </Field>
+        </div>
+      </fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-base font-extrabold text-navy">مسئول / شخص رابط</legend>
         {text("contactName", "نام مسئول", { required: true })}
         {text("contactPhone", "تلفن مسئول", { ltr: true })}
@@ -87,5 +114,5 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
   );
 }
 
-export const schoolToInput = (s: Partial<Record<keyof SchoolInput, string | null>>): SchoolInput =>
-  Object.fromEntries((Object.keys(emptySchool) as (keyof SchoolInput)[]).map((k) => [k, s[k] ?? ""])) as unknown as SchoolInput;
+export const schoolToInput = (s: Partial<Record<keyof SchoolInput, string | number | null>>): SchoolInput =>
+  Object.fromEntries((Object.keys(emptySchool) as (keyof SchoolInput)[]).map((k) => [k, s[k] == null ? "" : String(s[k])])) as unknown as SchoolInput;

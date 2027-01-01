@@ -31,7 +31,13 @@ export async function applyCentralConfig(cfg: CoreConfig, io: ApplyIO): Promise<
   const out: SyncSummary = { applied: [], skipped: [], retry: false };
 
   try {
-    await io.setBrand({ name: cfg.school.name, shortName: cfg.school.shortName, schoolType: cfg.school.schoolType, primaryColor: cfg.theme.primaryColor, accentColor: cfg.theme.accentColor });
+    await io.setBrand({
+      name: cfg.school.name, shortName: cfg.school.shortName, schoolType: cfg.school.schoolType,
+      primaryColor: cfg.theme.primaryColor, accentColor: cfg.theme.accentColor,
+      slogan: cfg.school.slogan, shortIntro: cfg.school.shortIntro, about: cfg.school.about, philosophy: cfg.school.philosophy,
+      storyText: cfg.school.storyText, address: cfg.school.address, phone: cfg.school.phone, email: cfg.school.email,
+      workingHours: cfg.school.workingHours, principalName: cfg.school.principalName, experienceYears: cfg.school.experienceYears,
+    });
     out.applied.push("brand");
   } catch (e) { out.skipped.push({ part: "brand", reason: why(e) }); }
 

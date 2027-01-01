@@ -183,15 +183,27 @@ const STORY: StoryStage[] = [
   { title: "آینده ساخته می‌شود.", text: "پایه‌ای که امروز می‌گذاریم، فردای دانش‌آموز را می‌سازد؛ فردایی با اعتمادبه‌نفس و مهارت.", Icon: GraduationCap, bg: "linear-gradient(160deg,rgb(var(--color-primary-night)),rgb(var(--color-primary-deep)))", fg: "#ffffff", accent: "rgb(var(--color-accent))", onAccent: "rgb(var(--color-primary-night))" },
 ];
 
+/** Scroll-story stages from the owner's text (one "title | text" per line); falls back to the generic stages. */
+function storyStages(storyText: string | null | undefined): StoryStage[] {
+  const lines = (storyText ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return STORY;
+  return lines.slice(0, 8).map((line, i) => {
+    const [title, ...rest] = line.split("|").map((x) => x.trim());
+    const base = STORY[i % STORY.length];
+    return { ...base, title: title || base.title, text: rest.join(" | ") || base.text };
+  });
+}
+
 export default function Home() {
   const { brand } = useBrand();
+  const { data: info } = useSchoolInfo();
   return (
     <>
       <Hero />
       <Stats />
       <FacilitiesTeaser />
       <Intro />
-      <div className="mt-24"><ScrollStory stages={STORY} heading={brand.school.shortName ? `مسیر رشد در ${brand.school.shortName}` : ""} /></div>
+      <div className="mt-24"><ScrollStory stages={storyStages(info?.storyText)} heading={brand.school.shortName ? `مسیر رشد در ${brand.school.shortName}` : ""} /></div>
       <LatestNews />
       <UpcomingEvents />
       <section className="mx-auto mt-24 max-w-6xl px-4">

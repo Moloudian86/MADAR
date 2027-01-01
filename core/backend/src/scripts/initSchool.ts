@@ -26,11 +26,11 @@ async function main(args: string[]): Promise<number> {
   if (values.accent !== undefined) input.accentColor = values.accent;
   const r = await initializeSchool(input);
   if (!r.created) {
-    console.log("This installation already has its school record: nothing was changed. To change the name, logo or colours use:  npm run owner -- brand ...");
+    console.log("This installation already has its school record: identity was not changed (missing default categories/photos were added if needed).");
     return 0;
   }
   console.log("Done. The school record was created:", JSON.stringify(r.brand.school));
-  console.log("Nothing else was created (no sample data, no demo accounts). The school's own texts (slogan, about, address, phone ...) are empty until its admin fills them in.");
+  console.log("Default categories, grade levels and gallery photos were added. No sample news/teachers/students or demo accounts. Main info and texts are managed by the owner in MADAR Central.");
   return 0;
 }
 

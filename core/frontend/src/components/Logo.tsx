@@ -23,12 +23,13 @@ export function LogoMark({ className = "h-10 w-10" }: { className?: string }) {
 
 export function Logo({ light = false }: { light?: boolean }) {
   const { brand } = useBrand();
+  const sub = brand.school.schoolType || brand.school.slogan;
   return (
     <span className="flex items-center gap-3">
       <LogoMark />
       <span className="leading-tight">
         <span className={`block text-xl font-extrabold ${light ? "text-white" : "text-primary"}`}>{brand.school.shortName}</span>
-        {brand.school.schoolType && <span className={`block text-xs ${light ? "text-white/70" : "text-ink/60"}`}>{brand.school.schoolType}</span>}
+        {sub && <span className={`block max-w-56 truncate text-xs ${light ? "text-white/70" : "text-ink/60"}`}>{sub}</span>}
       </span>
     </span>
   );

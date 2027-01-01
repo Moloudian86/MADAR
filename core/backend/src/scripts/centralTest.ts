@@ -19,7 +19,7 @@ const section = (t: string) => console.log(`\n${t}`);
 
 const central = generateKeyPair(), inst = generateKeyPair(), impostor = generateKeyPair();
 const ID = "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb";
-const CONFIG: CoreConfig = { school: { name: "مدرسهٔ آزمایشی", shortName: null, schoolType: "دبیرستان", logoUrl: null }, theme: { primaryColor: "#0B6E4F", accentColor: null }, features: { disabled: [{ moduleKey: "onlineExams", role: "STUDENT" }] }, subscription: { status: "ACTIVE", planName: "پایه", startsAt: "2026-01-01", endsAt: "2027-01-01" }, license: { schoolStatus: "ACTIVE" } };
+const CONFIG: CoreConfig = { school: { name: "مدرسهٔ آزمایشی", shortName: null, schoolType: "دبیرستان", logoUrl: null, slogan: "شعار آزمایشی", shortIntro: "معرفی کوتاه", about: "دربارهٔ مدرسهٔ آزمایشی", philosophy: "فلسفهٔ آزمایشی", storyText: "آغاز | متن آغاز", address: "نشانی آزمایشی", phone: "02112345678", email: "info@test.example", workingHours: "شنبه تا چهارشنبه", principalName: "مدیر آزمایشی", experienceYears: 12 }, theme: { primaryColor: "#0B6E4F", accentColor: null }, features: { disabled: [{ moduleKey: "onlineExams", role: "STUDENT" }] }, subscription: { status: "ACTIVE", planName: "پایه", startsAt: "2026-01-01", endsAt: "2027-01-01" }, license: { schoolStatus: "ACTIVE" } };
 const VERSION = "0123456789abcdef";
 
 // ---------- a simulated Central (transport) ----------

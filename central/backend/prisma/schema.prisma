@@ -90,6 +90,16 @@ model School {
   lastReportAt   DateTime?    @map("last_report_at")
   /// Branding that is sent to the installation (Task 5). logo: an https address; colours: "#RRGGBB". NULL = the product defaults.
   logoUrl        String?      @map("logo_url") @db.VarChar(500)
+  /// Main school info + website texts, owner-managed here and synced to the installation.
+  /// NULL = generic defaults (with the school name) are sent instead.
+  slogan         String?      @db.VarChar(255)
+  shortIntro     String?      @map("short_intro") @db.Text
+  about          String?      @db.Text
+  philosophy     String?      @db.Text
+  storyText      String?      @map("story_text") @db.Text
+  workingHours   String?      @map("working_hours") @db.VarChar(255)
+  principalName  String?      @map("principal_name") @db.VarChar(120)
+  experienceYears Int?        @map("experience_years")
   primaryColor   String?      @map("primary_color") @db.VarChar(7)
   accentColor    String?      @map("accent_color") @db.VarChar(7)
   createdAt      DateTime     @default(now()) @map("created_at")

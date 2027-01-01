@@ -18,6 +18,7 @@ function ProvisioningSection({ school }: { school: SchoolDetail }) {
   const toast = useToast();
   const [form, setForm] = useState({ slug: "", adminFirstName: "", adminLastName: "", adminUsername: "", adminPhone: "" });
   const [result, setResult] = useState<ProvisionResult | null>(null);
+  const [rebuild, setRebuild] = useState(false);
   const p = q.data?.provisioning ?? null;
   useEffect(() => { if (p && !form.slug) setForm((f) => ({ ...f, slug: p.slug, adminUsername: f.adminUsername || p.adminUsername })); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isPending) return <Spinner />;
@@ -49,6 +50,8 @@ function ProvisioningSection({ school }: { school: SchoolDetail }) {
           <Row label="دیتابیس اختصاصی"><span className="ltr">{p.databaseName}</span></Row>
           <Row label="نام کاربری مدیر"><span className="ltr">{p.adminUsername}</span></Row>
           <Row label="آماده از">{p.readyAt ? faDateTime(p.readyAt) : "—"}</Row>
+          <Button variant="secondary" className="mt-3" onClick={() => setRebuild(true)}>بازسازی نصب با نسخهٔ جدید</Button>
+          <p className="mt-2 text-xs text-mist">بعد از به‌روزرسانی کد: کانتینر مدرسه با قالب جدید بازسازی می‌شود؛ دیتابیس، فایل‌ها و مدیر مدرسه حفظ می‌شوند.</p>
         </dl>
       ) : (
         <>
@@ -67,7 +70,7 @@ function ProvisioningSection({ school }: { school: SchoolDetail }) {
             <Field label="تلفن مدیر (اختیاری)">{(id) => <input id={id} dir="ltr" value={form.adminPhone} onChange={set("adminPhone")} disabled={busy} className={inputClass} />}</Field>
           </div>
           <Button className="mt-4" loading={busy} disabled={busy || !form.slug.trim() || !form.adminFirstName.trim() || !form.adminLastName.trim() || !form.adminUsername.trim()} onClick={() => void submit()}>
-            {p?.status === "FAILED" ? "تلاش دوباره برای ساخت نصب" : "ساخت نصب مدرسه"}
+            {p?.status === "FAILED" ? "تلاش دوباره برای ساخت نصب" : rebuild ? "بازسازی نصب" : "ساخت نصب مدرسه"}
           </Button>
           {busy && <p className="mt-2 text-sm text-mist" role="status">در حال ساخت دیتابیس، کانتینر و سایت مدرسه…</p>}
         </>
