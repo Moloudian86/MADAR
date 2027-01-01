@@ -17,7 +17,7 @@ let sheet: any[]; let puts: any[]; let failWith: string | null; let delay: Promi
 async function server(input: any, init?: any) {
   const url = new URL(String(input), "http://x"); const path = url.pathname.replace("/api/v1", ""); const method = init?.method ?? "GET";
   if (path === "/panel/teacher/classes") return json(200, { success: true, data: [{ id: 1, name: "اول الف", gradeLevel: 1, academicYear: "1405", studentCount: 2, isHomeroom: true, subjects: [{ id: 1, title: "ریاضی" }] }], meta: null });
-  if (method === "GET" && path === "/panel/teacher/classes/1/grades") return json(200, { success: true, data: sheet, meta: null });
+  if (method === "GET" && path === "/panel/teacher/classes/1/grades") return json(200, { success: true, data: { mode: "NUMERIC", academicYear: "1405-1406", students: sheet }, meta: null });
   if (method === "PUT" && path === "/panel/teacher/grades/batch") {
     const body = JSON.parse(init.body); puts.push(body);
     if (delay) await delay;
@@ -32,7 +32,7 @@ const box = (type: string, name: string) => screen.getByLabelText(`${type} ${nam
 const save = () => screen.getAllByRole("button", { name: /ثبت نمرات|در حال ثبت/ })[0] as HTMLButtonElement;
 
 beforeEach(() => {
-  sheet = [{ studentId: 1, firstName: "علی", lastName: "الف", scores: { QUIZ: 15 } }, { studentId: 2, firstName: "رضا", lastName: "ب", scores: {} }];
+  sheet = [{ studentId: 1, firstName: "علی", lastName: "الف", scores: { QUIZ: 15 }, levels: {} }, { studentId: 2, firstName: "رضا", lastName: "ب", scores: {}, levels: {} }];
   puts = []; failWith = null; delay = null;
   vi.stubGlobal("fetch", vi.fn(server)); vi.stubGlobal("confirm", vi.fn(() => true));
 });
@@ -52,7 +52,7 @@ describe("teacher grade entry", () => {
     expect(save().disabled).toBe(false);
     await u.click(save());
     await waitFor(() => expect(puts.length).toBe(1));
-    expect(puts[0]).toEqual({ classId: 1, subjectId: 1, term: 1, changes: [{ studentId: 2, examType: expect.any(String), score: 18.5 }] });
+    expect(puts[0]).toEqual({ classId: 1, subjectId: 1, term: 1, changes: [{ studentId: 2, examType: expect.any(String), score: 18.5, level: null }] });
     expect(await screen.findByText("نمره‌ها ثبت شد")).toBeTruthy();
     await waitFor(() => expect(save().disabled).toBe(true)); // nothing pending any more
   });
@@ -66,7 +66,7 @@ describe("teacher grade entry", () => {
     await u.type(second, "12");
     await u.click(save());
     await waitFor(() => expect(puts.length).toBe(1));
-    expect(puts[0].changes).toEqual([{ studentId: 1, examType: q, score: 17 }, { studentId: 2, examType: q, score: 12 }]);
+    expect(puts[0].changes).toEqual([{ studentId: 1, examType: q, score: 17, level: null }, { studentId: 2, examType: q, score: 12, level: null }]);
   });
 
   it("an empty box that never had a score is never sent; an unchanged value is never sent", async () => {
@@ -86,7 +86,7 @@ describe("teacher grade entry", () => {
     await u.click(save()); expect(puts.length).toBe(0); expect(quiz1.value).toBe(""); // refused: still pending, still empty
     await u.click(save());
     await waitFor(() => expect(puts.length).toBe(1));
-    expect(puts[0].changes).toEqual([{ studentId: 1, examType: quiz1.dataset.col, score: null }]);
+    expect(puts[0].changes).toEqual([{ studentId: 1, examType: quiz1.dataset.col, score: null, level: null }]);
   });
 
   it("Enter never submits: it moves to the same box of the next student", async () => {

@@ -102,6 +102,10 @@ model School {
   experienceYears Int?        @map("experience_years")
   primaryColor   String?      @map("primary_color") @db.VarChar(7)
   accentColor    String?      @map("accent_color") @db.VarChar(7)
+  /// Grading mode set by the owner and synced to the installation: AUTO | OFF | DESCRIPTIVE | NUMERIC.
+  gradingMode    String       @default("AUTO") @map("grading_mode") @db.VarChar(20)
+  /// Last grade (پایه) that is graded descriptively in AUTO/DESCRIPTIVE mode.
+  descriptiveMaxGrade Int     @default(6) @map("descriptive_max_grade")
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
 

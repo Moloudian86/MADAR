@@ -19,6 +19,7 @@ export interface CoreConfig {
     principalName: string | null; experienceYears: number | null;
   };
   theme: { primaryColor: string | null; accentColor: string | null };
+  grading: { mode: "AUTO" | "OFF" | "DESCRIPTIVE" | "NUMERIC"; descriptiveMaxGrade: number };
   features: { disabled: { moduleKey: string; role: string }[] };
   subscription: { status: string; planName: string | null; startsAt: string; endsAt: string } | null;
   license: { schoolStatus: string };

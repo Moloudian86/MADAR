@@ -38,6 +38,8 @@ async function main() {
   await db.classSubject.createMany({ data: [{ classId: 1, subjectId: 1, teacherId: 1 }, { classId: 2, subjectId: 1, teacherId: 2 }, { classId: 1, subjectId: 2, teacherId: 2 }] });
   const stu = (id: number, userId: number, nc: string, classId: number) => ({ id, userId, firstName: "ا", lastName: "ب" + id, nationalCode: nc, birthDate: new Date("2018-01-01"), gradeLevel: 1, fatherName: "پ", classId, studentCode: "1405-1-00" + id, entryYear: 1405, entryGrade: 1, entrySequence: id });
   await db.student.createMany({ data: [stu(1, 20, "0013542419", 1), stu(2, 21, "0013542427", 1), stu(3, 22, "0013542435", 2)] });
+  // Numeric grading for this test (the default AUTO would make grade 1 descriptive).
+  await db.schoolInfo.create({ data: { name: "مدرسهٔ آزمایشی", slogan: "", shortIntro: "", about: "", philosophy: "", address: "", phone: "", email: "", workingHours: "", gradingMode: "NUMERIC" } });
   const tok = (id: number, role: string) => `${CK}=${signAuthToken({ id, role, passwordChangedAt: null })}`;
   const t1 = tok(10, "TEACHER"), t2 = tok(11, "TEACHER"), st = tok(20, "STUDENT");
   const server = app.listen(0);
@@ -53,7 +55,7 @@ async function main() {
   check("3 new scores saved in one request", r.status === 200 && r.json.data.saved === 3 && r.json.data.deleted === 0, r.text.slice(0, 200));
   check("3 rows exist with the right values", (await rows()).length === 3 && Number((await rows(2))[0].score) === 18.5);
   r = await call("GET", "/panel/teacher/classes/1/grades?subjectId=1&term=1", undefined, t1);
-  check("the sheet shows them (existing GET unchanged)", r.status === 200 && r.json.data.find((x: any) => x.studentId === 1).scores.QUIZ === 15);
+  check("the sheet shows them (mode + academicYear + students)", r.status === 200 && r.json.data.mode === "NUMERIC" && r.json.data.academicYear === "1405-1406" && r.json.data.students.find((x: any) => x.studentId === 1).scores.QUIZ === 15);
 
   section("B. Edit, no duplicates, same request twice");
   r = await put(BD([{ studentId: 1, examType: "QUIZ", score: 17 }]));

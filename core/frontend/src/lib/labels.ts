@@ -1,4 +1,4 @@
-import { SubmissionStatus, AttendanceStatus, ExamKind, ExamPhase, ExamStatus, ExamType, Role, Weekday } from "../panelTypes";
+import { SubmissionStatus, AttendanceStatus, ExamKind, ExamPhase, ExamStatus, ExamType, Role, Weekday, DescriptiveLevel } from "../panelTypes";
 
 export const ROLE_LABEL: Record<Role, string> = { ADMIN: "مدیر", TEACHER: "معلم", STUDENT: "دانش‌آموز", PARENT: "والد", STAFF: "کادر مدرسه" };
 
@@ -13,6 +13,8 @@ export const ATTENDANCE_STYLE: Record<AttendanceStatus, string> = {
 };
 
 export const EXAM_LABEL: Record<ExamType, string> = { QUIZ: "آزمونک", CLASSWORK: "فعالیت کلاسی", MIDTERM: "میان‌ترم", FINAL: "پایان‌ترم" };
+export const LEVEL_LABEL: Record<DescriptiveLevel, string> = { VERY_GOOD: "خیلی خوب", GOOD: "خوب", ACCEPTABLE: "قابل قبول", NEEDS_EFFORT: "نیازمند تلاش" };
+export const LEVEL_ORDER: DescriptiveLevel[] = ["VERY_GOOD", "GOOD", "ACCEPTABLE", "NEEDS_EFFORT"];
 export const EXAM_ORDER: ExamType[] = ["QUIZ", "CLASSWORK", "MIDTERM", "FINAL"];
 
 

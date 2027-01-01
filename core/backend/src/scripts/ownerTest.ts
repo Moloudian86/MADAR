@@ -27,7 +27,7 @@ const owner = [...SCHOOL_INFO_OWNER_FIELDS] as string[], school = [...SCHOOL_INF
 const classified = [...owner, ...school, ...system];
 ok(`school_info has ${columns.length} columns and each one is classified`, columns.every((c) => classified.includes(c)), "unclassified: " + columns.filter((c) => !classified.includes(c)).join(","));
 ok("no column is listed twice or listed but missing from the schema", new Set(classified).size === classified.length && classified.every((c) => columns.includes(c)));
-ok("owner fields are identity + main info/texts (Central-managed)", JSON.stringify(owner) === JSON.stringify(["name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor", "slogan", "shortIntro", "about", "philosophy", "storyText", "address", "phone", "email", "workingHours", "principalName"]));
+ok("owner fields are identity + main info/texts + grading (Central-managed)", JSON.stringify(owner) === JSON.stringify(["name", "shortName", "schoolType", "logoUrl", "primaryColor", "accentColor", "slogan", "shortIntro", "about", "philosophy", "storyText", "address", "phone", "email", "workingHours", "principalName", "gradingMode", "descriptiveMaxGrade"]));
 
 // ---- 2. the server-side wall
 const refuses = (body: unknown) => { try { rejectOwnerControlledFields(body, SCHOOL_INFO_OWNER_FIELDS); return null; } catch (e: any) { return e; } };
@@ -46,6 +46,7 @@ ok("owner brand: colours are #RRGGBB, saved in capitals", (() => { const r = par
 ok("owner brand: empty / null colour = back to the product default", (() => { const r = parse({ primaryColor: "", accentColor: null }); return r.success && r.data.primaryColor === null && r.data.accentColor === null; })());
 ok("owner brand: malformed colours are refused", ["red", "#123", "1E3A8A", "#GGGGGG", "rgb(1,2,3)"].every((c) => !parse({ primaryColor: c }).success && !parse({ accentColor: c }).success));
 ok("owner brand: unreadable colours are refused (light primary, dark accent)", !parse({ primaryColor: "#FFFF00" }).success && !parse({ accentColor: "#111111" }).success);
+ok("owner brand: grading mode + descriptive max grade are accepted, bad values refused", parse({ gradingMode: "DESCRIPTIVE", descriptiveMaxGrade: 6 }).success && !parse({ gradingMode: "SOMETIMES" }).success && !parse({ descriptiveMaxGrade: -1 }).success && !parse({ descriptiveMaxGrade: 2.5 }).success);
 ok("owner brand: theme colours are owner-controlled fields", (SCHOOL_INFO_OWNER_FIELDS as readonly string[]).includes("primaryColor") && (SCHOOL_INFO_OWNER_FIELDS as readonly string[]).includes("accentColor"));
 
 // ---- 4. what an installation may tell Central

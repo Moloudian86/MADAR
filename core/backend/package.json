@@ -46,7 +46,8 @@
     "admin:create": "tsx src/scripts/createAdmin.ts",
     "admin:provision": "tsx src/scripts/adminProvision.ts",
     "provision:test": "tsx src/scripts/provisionTest.ts",
-    "provision:it": "tsx src/scripts/provisionIntegrationTest.ts"
+    "provision:it": "tsx src/scripts/provisionIntegrationTest.ts",
+    "grading:test": "tsx src/scripts/gradingTest.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

@@ -3,7 +3,7 @@ import { requirePermission } from "../../middlewares/auth";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { sendSuccess } from "../../utils/response";
 import { idParam } from "../../utils/validators";
-import { classListQuery, createClassSchema, moveStudentSchema, updateClassSchema } from "./classes.schema";
+import { classListQuery, classTeachersSchema, createClassSchema, moveStudentSchema, updateClassSchema } from "./classes.schema";
 import * as service from "./classes.service";
 
 /**
@@ -57,4 +57,27 @@ classesRouter.patch(
     const student = await service.moveStudent(idParam.parse(req.params).id, classId);
     sendSuccess(res, student, { message: classId === null ? "دانش‌آموز از کلاس خارج شد" : "کلاس دانش‌آموز ثبت شد" });
   })
+);
+
+// Teachers of a class, subject by subject (TeachingAssignment, independent of the weekly timetable).
+classesRouter.get(
+  "/classes/:id/teachers",
+  requirePermission("CLASSES_VIEW"),
+  asyncHandler(async (req, res) => sendSuccess(res, await service.getClassTeachers(idParam.parse(req.params).id)))
+);
+
+classesRouter.put(
+  "/classes/:id/teachers",
+  requirePermission("CLASSES_EDIT"),
+  asyncHandler(async (req, res) =>
+    sendSuccess(res, await service.setClassTeachers(idParam.parse(req.params).id, classTeachersSchema.parse(req.body)), { message: "معلم‌های کلاس ذخیره شد" })
+  )
+);
+
+classesRouter.post(
+  "/classes/:id/teachers/homeroom-all",
+  requirePermission("CLASSES_EDIT"),
+  asyncHandler(async (req, res) =>
+    sendSuccess(res, await service.assignHomeroomToAllSubjects(idParam.parse(req.params).id), { message: "معلم کلاس برای همهٔ درس‌ها ثبت شد" })
+  )
 );

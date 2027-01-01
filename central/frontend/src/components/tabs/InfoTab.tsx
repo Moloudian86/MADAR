@@ -1,6 +1,6 @@
 import { Plug } from "lucide-react";
 import { Card, useToast } from "../ui";
-import { faDate, faDateTime } from "../../lib/fa";
+import { GRADING_MODE_LABEL, faDate, faDateTime, faNumber } from "../../lib/fa";
 import { useUpdateSchool } from "../../lib/queries";
 import type { SchoolDetail } from "../../lib/types";
 import { SchoolForm, schoolToInput } from "../SchoolForm";
@@ -23,6 +23,7 @@ export function InfoTab({ school }: { school: SchoolDetail }) {
           <Row k="نسخهٔ محصول" v={school.productVersion ?? "—"} ltr />
           <Row k="نسخهٔ دیتابیس" v={school.schemaVersion ?? "—"} ltr />
           <Row k="آخرین گزارش" v={faDateTime(school.lastReportAt)} />
+          <Row k="حالت ارزشیابی" v={school.gradingMode ? GRADING_MODE_LABEL[school.gradingMode] + ((school.gradingMode === "AUTO" || school.gradingMode === "DESCRIPTIVE") && school.descriptiveMaxGrade != null ? ` (تا پایهٔ ${faNumber(school.descriptiveMaxGrade)})` : "") : "خودکار"} />
           <Row k="تاریخ ثبت" v={faDate(school.createdAt)} />
           <Row k="آخرین ویرایش" v={faDateTime(school.updatedAt)} />
         </dl>

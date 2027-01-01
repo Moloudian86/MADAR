@@ -1,4 +1,4 @@
-import type { CodeStatus, FeatureRole, SchoolStatus, SubscriptionStatus } from "./types";
+import type { CodeStatus, FeatureRole, GradingMode, SchoolStatus, SubscriptionStatus } from "./types";
 
 const nf = new Intl.NumberFormat("fa-IR");
 export const faNumber = (n: number) => nf.format(n);
@@ -29,6 +29,9 @@ export const CODE_STATUS: Record<CodeStatus, { label: string; tone: Tone }> = {
 };
 export const CONNECTION_STATE: Record<"PENDING_ACTIVATION" | "CONNECTED" | "DISCONNECTED" | "DISABLED", { label: string; tone: Tone }> = {
   PENDING_ACTIVATION: { label: "در انتظار فعال‌سازی", tone: "gray" }, CONNECTED: { label: "متصل", tone: "green" }, DISCONNECTED: { label: "قطع ارتباط", tone: "orange" }, DISABLED: { label: "غیرفعال", tone: "red" },
+};
+export const GRADING_MODE_LABEL: Record<GradingMode, string> = {
+  AUTO: "خودکار", OFF: "خاموش", DESCRIPTIVE: "توصیفی", NUMERIC: "عددی",
 };
 export const ROLE_LABEL: Record<FeatureRole, string> = { ADMIN: "مدیر", STAFF: "کادر", TEACHER: "معلم", STUDENT: "دانش‌آموز", PARENT: "والدین" };
 export const ACTION_LABEL: Record<string, string> = {

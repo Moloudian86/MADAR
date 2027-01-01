@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, Skeleton } from "../../../components/ui/States"
 import { useToast } from "../../../components/ui/Toast";
 import { FormError } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
-import { useAdminClasses, useClassDetail, useClassTeacherOptions, useDeleteClass, useMoveStudent, useSaveClass, useGradeLabel, useGradeChoices } from "../../../hooks/usePanelApi";
+import { useAdminClasses, useClassDetail, useClassTeacherOptions, useClassTeachers, useSaveClassTeachers, useHomeroomAllSubjects, useDeleteClass, useMoveStudent, useSaveClass, useGradeLabel, useGradeChoices } from "../../../hooks/usePanelApi";
 import { AdminClassRow } from "../../../panelTypes";
 
 const th = "px-4 py-3 text-start text-xs font-bold text-ink/60";
@@ -149,10 +149,65 @@ function ClassDetailModal({ id, onClose }: { id: number; onClose: () => void }) 
               ))}
             </ol>
           )}
+          <ClassTeachersSection classId={data.id} />
           {moving && <MoveStudentModal student={moving} onClose={() => setMoving(null)} />}
         </>
       )}
     </Modal>
+  );
+}
+
+
+/** معلمان دروس: teacher of each subject of this class, without needing timetable hours. */
+function ClassTeachersSection({ classId }: { classId: number }) {
+  const can = useCan();
+  const q = useClassTeachers(classId);
+  const teachers = useClassTeacherOptions();
+  const save = useSaveClassTeachers();
+  const homeroomAll = useHomeroomAllSubjects();
+  const toast = useToast();
+  const [draft, setDraft] = useState<Record<number, number | null>>({});
+  if (q.isLoading) return <Skeleton className="mt-4 h-32" />;
+  if (q.isError || !q.data) return <p className="mt-4 text-sm text-red-700">دریافت معلمان دروس انجام نشد.</p>;
+  const valueOf = (subjectId: number, teacherId: number | null) => (subjectId in draft ? draft[subjectId] : teacherId);
+  const dirty = q.data.subjects.some((x) => valueOf(x.subjectId, x.teacherId) !== x.teacherId);
+  async function submit() {
+    try {
+      await save.mutateAsync({ id: classId, assignments: q.data!.subjects.map((x) => ({ subjectId: x.subjectId, teacherId: valueOf(x.subjectId, x.teacherId) })) });
+      setDraft({}); toast("success", "معلمان دروس ذخیره شد");
+    } catch (err) { toast("error", errText(err, "ذخیره انجام نشد")); }
+  }
+  async function allHomeroom() {
+    try { await homeroomAll.mutateAsync(classId); setDraft({}); toast("success", "معلم کلاس، معلم همهٔ درس‌ها شد"); }
+    catch (err) { toast("error", errText(err, "انجام نشد")); }
+  }
+  return (
+    <div className="mt-5">
+      <h3 className="mb-1 font-extrabold">معلمان دروس</h3>
+      <p className="mb-3 text-xs text-ink/65">برای هر درس معلمش را انتخاب کنید؛ نیازی به ساعت برنامهٔ هفتگی نیست. در دبستان که یک معلم همهٔ درس‌ها را می‌دهد، دکمهٔ زیر را بزنید.</p>
+      {!q.data.subjects.length ? <EmptyState>برای این پایه هنوز درسی تعریف نشده است؛ از بخش «درس‌ها» اضافه کنید.</EmptyState> : (
+        <ul className="divide-y divide-primary/10 rounded-2xl ring-1 ring-primary/10">
+          {q.data.subjects.map((x) => (
+            <li key={x.subjectId} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <b>{x.title}</b>
+              <select aria-label={`معلم ${x.title}`} disabled={!can("CLASSES_EDIT")} value={valueOf(x.subjectId, x.teacherId) ?? ""}
+                onChange={(e) => setDraft((d) => ({ ...d, [x.subjectId]: e.target.value ? Number(e.target.value) : null }))}
+                className="w-52 rounded-lg px-2 py-1.5 text-sm ring-1 ring-primary/20 focus:outline-none focus:ring-2 focus:ring-primary-soft">
+                <option value="">— بدون معلم —</option>
+                {teachers.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </li>
+          ))}
+        </ul>
+      )}
+      {can("CLASSES_EDIT") && q.data.subjects.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button disabled={!dirty || save.isPending} onClick={submit} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50">{save.isPending ? "در حال ذخیره…" : "ذخیرهٔ معلمان دروس"}</button>
+          <button disabled={!q.data.homeroomTeacherId || homeroomAll.isPending} onClick={allHomeroom} className="rounded-xl px-5 py-2.5 text-sm font-bold ring-1 ring-primary/25 hover:bg-primary/5 disabled:opacity-50">معلم کلاس، معلم همهٔ درس‌هاست</button>
+        </div>
+      )}
+      {!q.data.homeroomTeacherId && <p className="mt-2 text-xs text-ink/60">برای دکمهٔ «معلم همهٔ درس‌ها» ابتدا معلم کلاس را تعیین کنید.</p>}
+    </div>
   );
 }
 
@@ -188,7 +243,7 @@ export default function AdminClasses() {
                   <td className={td}>{formatNumber(c.studentCount)}</td>
                   <td className={`${td} whitespace-nowrap`}>
                     <div className="flex gap-1.5">
-                      <button className={btn} onClick={() => setViewing(c.id)}>دانش‌آموزان</button>
+                      <button className={btn} onClick={() => setViewing(c.id)}>دانش‌آموزان و معلمان دروس</button>
                       {can("CLASSES_EDIT") && <button className={btn} onClick={() => setEditing(c)}>ویرایش</button>}
                       {can("CLASSES_DELETE") && <button className={`${btn} text-red-700`} onClick={() => remove(c)}>حذف</button>}
                     </div>

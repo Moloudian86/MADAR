@@ -42,6 +42,9 @@ export const ownerBrandSchema = z
     workingHours: z.string().trim().max(255).optional(),
     principalName: z.string().trim().max(120).nullish().transform((v) => v || null),
     experienceYears: z.number().int().min(0).max(200).nullish(),
+    // Grading mode of the school (owner-managed, synced from Central; see modules/panel/grading.ts).
+    gradingMode: z.enum(["AUTO", "OFF", "DESCRIPTIVE", "NUMERIC"]).optional(),
+    descriptiveMaxGrade: z.number().int().min(0).max(20).optional(),
   })
   .partial()
   .strict();

@@ -3,7 +3,7 @@ import { api, apiSend, apiUpload, uploadImage } from "../lib/api";
 import { EventItem, Facility, GalleryImage } from "../types";
 import {
   AdminNewsFull, AdminNewsRow, PermissionGroup, AdminTeacherRow, AdminStats, AttendanceStatus, NewAccount, ParentListRow, Permission, StaffRow, StudentListRow, ChildSummary, AdminSubject, ExamInput, ExamRow, HomeworkSubmissions, AdminClassDetail, ClassScheduleData, ScheduleSession, SessionInput, SubjectOption, AdminClassRow, ClassInput, ClassTeacherOption, ClassOption, ClassStudent, ContactMessageRow, EnrollmentApproval, EnrollmentRow, EnrollmentStatus, ExamType,
-  ExamDetail, ExamSheets, QuestionInput, TeacherExamDetail, TeacherExamInput, AdminHomepage, AdminHomeStat, HomeStatInput, TeacherExamRow, TeacherQuestion, OnlinePlatform, OnlineRoomDetail, OnlineRoomInput, OnlineRoomRow, OnlineJoinInfo, OnlineRoomUpdate, SkyroomRoomOption, OnlineSessionCreate, OnlineSessionOptions, OnlineSessionRow, OnlineSessionSaved, OnlineSessionStatus, OnlineSessionUpdate, ExamQuestionResult, GradeSheetRow, StudentOverview, SubjectCategories, FeatureFlags, TeacherClass, TeacherHomework, TeacherScheduleItem,
+  ExamDetail, ExamSheets, QuestionInput, TeacherExamDetail, TeacherExamInput, AdminHomepage, AdminHomeStat, HomeStatInput, TeacherExamRow, TeacherQuestion, OnlinePlatform, OnlineRoomDetail, OnlineRoomInput, OnlineRoomRow, OnlineJoinInfo, OnlineRoomUpdate, SkyroomRoomOption, OnlineSessionCreate, OnlineSessionOptions, OnlineSessionRow, OnlineSessionSaved, OnlineSessionStatus, OnlineSessionUpdate, ExamQuestionResult, GradeSheetRow, GradeSheet, ClassTeachers, DescriptiveLevel, StudentOverview, SubjectCategories, FeatureFlags, TeacherClass, TeacherHomework, TeacherScheduleItem,
   LessonVideo, LessonVideoInput, StudentLessonVideo, VideoAdminOptionClass, GradeLevelItem, AdminGradeLevel,
 } from "../panelTypes";
 import type { Role } from "../panelTypes";
@@ -165,7 +165,7 @@ export function useSaveAttendance(classId: number | null, date: string) {
 export const useClassGrades = (classId: number | null, subjectId: number | null, term: number) =>
   useQuery({
     queryKey: ["panel", "teacher", "grades", classId, subjectId, term],
-    queryFn: () => get<GradeSheetRow[]>(`/panel/teacher/classes/${classId}/grades?subjectId=${subjectId}&term=${term}`),
+    queryFn: () => get<GradeSheet>(`/panel/teacher/classes/${classId}/grades?subjectId=${subjectId}&term=${term}`),
     enabled: classId !== null && subjectId !== null,
   });
 
@@ -181,7 +181,7 @@ export function useSaveGrade() {
 export function useSaveGradesBatch() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { classId: number; subjectId: number; term: number; changes: { studentId: number; examType: ExamType; score: number | null }[] }) =>
+    mutationFn: (v: { classId: number; subjectId: number; term: number; changes: { studentId: number; examType: ExamType; score: number | null; level: DescriptiveLevel | null }[] }) =>
       apiSend<{ saved: number; deleted: number }>("PUT", "/panel/teacher/grades/batch", v),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["panel", "teacher", "grades"] }),
   });
@@ -383,6 +383,22 @@ export function useDeleteTeacher() {
 export const useAdminClasses = () => useQuery({ queryKey: ["panel", "admin", "classes", "all"], queryFn: () => get<AdminClassRow[]>("/panel/admin/classes") });
 export const useClassDetail = (id: number | null) =>
   useQuery({ queryKey: ["panel", "admin", "class", id], queryFn: () => get<AdminClassDetail>(`/panel/admin/classes/${id}`), enabled: id !== null });
+export const useClassTeachers = (id: number | null) =>
+  useQuery({ queryKey: ["panel", "admin", "classTeachersOf", id], queryFn: () => get<ClassTeachers>(`/panel/admin/classes/${id}/teachers`), enabled: id !== null });
+export function useSaveClassTeachers() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; assignments: { subjectId: number; teacherId: number | null }[] }) => apiSend<ClassTeachers>("PUT", `/panel/admin/classes/${v.id}/teachers`, { assignments: v.assignments }),
+    onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ["panel", "admin", "classTeachersOf", v.id] }),
+  });
+}
+export function useHomeroomAllSubjects() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apiSend<ClassTeachers>("POST", `/panel/admin/classes/${id}/teachers/homeroom-all`, {}),
+    onSuccess: (_d, id) => qc.invalidateQueries({ queryKey: ["panel", "admin", "classTeachersOf", id] }),
+  });
+}
 export const useClassTeacherOptions = () => useQuery({ queryKey: ["panel", "admin", "classTeachers"], queryFn: () => get<ClassTeacherOption[]>("/panel/admin/classes/teachers") });
 export function useSaveClass() {
   const qc = useQueryClient();

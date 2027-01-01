@@ -1,0 +1,3 @@
+ALTER TABLE `schools`
+  ADD COLUMN `grading_mode` VARCHAR(20) NOT NULL DEFAULT 'AUTO',
+  ADD COLUMN `descriptive_max_grade` INTEGER NOT NULL DEFAULT 6;

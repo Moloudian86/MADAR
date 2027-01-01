@@ -26,7 +26,7 @@ const section = (t: string) => console.log(`\n${t}`);
 // A tiny generic fake database
 // ---------------------------------------------------------------------------
 type Row = Record<string, any>;
-const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], examQuestion: [], examOption: [], examSubmission: [], examAnswer: [], homework: [], homeworkSubmission: [], grade: [], attendance: [], subject: [] };
+const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], examQuestion: [], examOption: [], examSubmission: [], examAnswer: [], homework: [], homeworkSubmission: [], grade: [], attendance: [], subject: [], teachingAssignment: [], schoolInfo: [], featureSetting: [] };
 const nextId: Record<string, number> = {};
 const uniques: Record<string, string[]> = { news: ["slug"], user: ["phone"], teacher: ["userId"], parent: ["phone", "userId"], student: ["nationalCode", "studentCode", "userId"] };
 const fault = { teacherCreate: false };
@@ -40,6 +40,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "OR") return (cond as Row[]).some((c) => matches(row, c));
     if (key === "parentId_studentId" || key === "homeworkId_studentId" || key === "examId_studentId") return matches(row, cond as Row);
     if (key === "AND") return (cond as Row[]).every((c) => matches(row, c));
+    if (key === "teachingAssignments" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.teachingAssignment.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
+    if (key === "classSubjects" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.classSubject.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
     const v = row[key];
     if (cond instanceof Date) return v instanceof Date && v.getTime() === cond.getTime();
     if (cond !== null && typeof cond === "object" && !(cond instanceof Date)) {
@@ -66,9 +70,11 @@ const relations: Record<string, Record<string, (r: Row) => Row | Row[] | null>> 
   news: { category: (n) => tables.newsCategory.find((c) => c.id === n.categoryId) ?? null },
   event: { category: (e) => tables.eventCategory.find((c) => c.id === e.categoryId) ?? null },
   schoolClass: {
+    teachingAssignments: (c) => tables.teachingAssignment.filter((x) => x.classId === c.id),
     homeroomTeacher: (c) => tables.teacher.find((t) => t.id === c.homeroomTeacherId) ?? null,
     students: (c) => tables.student.filter((s) => s.classId === c.id),
   },
+  teachingAssignment: { subject: (a) => tables.subject.find((x) => x.id === a.subjectId) ?? null },
   classSubject: {
     subject: (c) => tables.subject.find((x) => x.id === c.subjectId) ?? null,
     teacher: (c) => tables.teacher.find((t) => t.id === c.teacherId) ?? null,
@@ -213,6 +219,16 @@ function delegate(table: string) {
       cascade(table, r);
       return r;
     },
+    upsert: async ({ where, create, update, ...opts }: Row) => {
+      await tick();
+      const key = (where.classId_subjectId ?? where) as Row;
+      const r = rows().find((x) => matches(x, key));
+      if (r) { Object.assign(r, update, { updatedAt: new Date() }); return shape(table, r, opts); }
+      nextId[table] = (nextId[table] ?? 1000) + 1;
+      const row = { id: nextId[table], ...(DEFAULTS[table]?.() ?? {}), ...create };
+      rows().push(row);
+      return shape(table, row, opts);
+    },
     deleteMany: async ({ where }: Row = {}) => { await tick(); const list = rows().filter((r) => matches(r, where ?? {})); list.forEach((r) => cascade(table, r)); return { count: list.length }; },
     createMany: async ({ data }: Row) => {
       await tick();
@@ -261,6 +277,7 @@ async function main() {
   acct(1, "ADMIN", "مدیر", "سیستم");
   acct(2, "TEACHER", "محمد", "احمدی"); put("teacher", { id: 1, userId: 2, firstName: "محمد", lastName: "احمدی", position: "معلم ریاضی" });
   acct(9, "TEACHER", "رضا", "نوری"); put("teacher", { id: 2, userId: 9, firstName: "رضا", lastName: "نوری", position: "معلم فارسی" });
+  put("schoolInfo", { id: 1, gradingMode: "NUMERIC", descriptiveMaxGrade: 6 }); // this test is about numeric scores
   put("schoolClass", { id: 1, name: "ششم الف", gradeLevel: 6, academicYear: "1405-1406", homeroomTeacherId: null });
   put("schoolClass", { id: 2, name: "ششم ب", gradeLevel: 6, academicYear: "1405-1406", homeroomTeacherId: null });
   put("subject", { id: 1, title: "ریاضی", gradeLevel: null });
@@ -416,8 +433,8 @@ async function main() {
   r = await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "QUIZ", score: 18 }, t1);
   check("28. saving the آزمونک again changes ITS row (no third row)", r.status === 200 && tables.grade.filter((x) => x.studentId === 1).length === 2 && Number(tables.grade.find((x) => x.studentId === 1 && x.examId === null)!.score) === 18 && Number(tables.grade.find((x) => x.studentId === 1 && x.examId === 101)!.score) === 10);
   r = await call("GET", `/panel/teacher/classes/1/grades?subjectId=1&term=${term}`, undefined, t1);
-  const rowS1 = (r.json?.data ?? []).find((x: Row) => x.studentId === 1);
-  check("29. the teacher's grade table (آزمونک column) shows 18, not the online exam's 10; student 2 has no آزمونک", r.status === 200 && rowS1?.scores?.QUIZ === 18 && (r.json.data.find((x: Row) => x.studentId === 2)?.scores?.QUIZ ?? null) === null, r.text.slice(0, 200));
+  const rowS1 = (r.json?.data?.students ?? []).find((x: Row) => x.studentId === 1);
+  check("29. the teacher's grade table (آزمونک column) shows 18, not the online exam's 10; student 2 has no آزمونک", r.status === 200 && rowS1?.scores?.QUIZ === 18 && (r.json.data.students.find((x: Row) => x.studentId === 2)?.scores?.QUIZ ?? null) === null, r.text.slice(0, 200));
   check("30. validation still works: score above 20 → 400, below 0 → 400; a class he does not teach → 403; no login → 401", (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "QUIZ", score: 21 }, t1)).status === 400 && (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "QUIZ", score: -1 }, t1)).status === 400 && (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "QUIZ", score: 10 }, t2)).status === 403 && (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "QUIZ", score: 10 })).status === 401);
   r = await call("GET", "/panel/student/overview", undefined, s1);
   check("31. the student sees both: the آزمونک (no title, label by type) and the online exam (with its title)", r.json.data.grades.length === 2 && r.json.data.grades.some((x: Row) => x.title === "آزمون ریاضی فصل ۱" && x.score === 10) && r.json.data.grades.some((x: Row) => x.title === null && x.score === 18));
@@ -450,6 +467,30 @@ async function main() {
   const forbidden = ["passwordHash", "password", "permissions", "mustChangePassword", "$2a$", "$2b$", "storedFile", "stored_file", "madar-private", "userId", "09120000002", "09120000003"];
   const leaked = forbidden.filter((w) => all.includes(w));
   check("40. no passwordHash / permissions / phone / stored file names / paths in any answer", leaked.length === 0, leaked.join(", "));
+
+  section("10. Descriptive grading, then grading OFF (owner-managed mode)");
+  tables.schoolInfo[0].gradingMode = "DESCRIPTIVE";
+  r = await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "MIDTERM", level: "GOOD" }, t1);
+  check("41. descriptive: the teacher saves a LEVEL (score stays null, academic year of the class)",
+    r.status === 200 && r.json.data.level === "GOOD" && r.json.data.score === null && r.json.data.academicYear === "1405-1406" &&
+    tables.grade.some((x) => x.studentId === 1 && x.examType === "MIDTERM" && x.level === "GOOD" && x.score === null), r.text.slice(0, 200));
+  check("42. descriptive: a numeric score is refused (400)",
+    (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "FINAL", score: 18 }, t1)).status === 400);
+  r = await call("GET", `/panel/teacher/classes/1/grades?subjectId=1&term=${term}`, undefined, t1);
+  check("43. the grade sheet says mode DESCRIPTIVE + academicYear and carries levels",
+    r.status === 200 && r.json.data.mode === "DESCRIPTIVE" && r.json.data.academicYear === "1405-1406" &&
+    r.json.data.students.find((x: Row) => x.studentId === 1)?.levels?.MIDTERM === "GOOD", r.text.slice(0, 250));
+  r = await call("GET", "/panel/student/overview", undefined, s1);
+  check("44. student overview: gradingMode DESCRIPTIVE, the level grade has score null",
+    r.json.data.gradingMode === "DESCRIPTIVE" && r.json.data.grades.some((g: Row) => g.level === "GOOD" && g.score === null && g.academicYear === "1405-1406"), r.text.slice(0, 250));
+  tables.schoolInfo[0].gradingMode = "OFF";
+  r = await call("GET", `/panel/teacher/classes/1/grades?subjectId=1&term=${term}`, undefined, t1);
+  check("45. OFF: the grade sheet answers 403 «ارزشیابی برای این مدرسه غیرفعال است»", r.status === 403 && r.json.message === "ارزشیابی برای این مدرسه غیرفعال است", r.text.slice(0, 200));
+  check("46. OFF: saving a grade is refused (403)",
+    (await call("PUT", "/panel/teacher/grades", { studentId: 1, subjectId: 1, term, examType: "FINAL", level: "GOOD" }, t1)).status === 403);
+  r = await call("GET", "/panel/student/overview", undefined, s1);
+  check("47. OFF: student overview hides grades, grade subjects and the report card",
+    r.json.data.gradingMode === "OFF" && r.json.data.grades.length === 0 && r.json.data.gradeSubjects.length === 0 && r.json.data.reportCard.subjects.length === 0, r.text.slice(0, 250));
 
   fs.rmSync(privateDir, { recursive: true, force: true });
   console.log(`\n${failed === 0 ? "ALL GOOD" : "SOME CHECKS FAILED"}:  ${passed} passed, ${failed} failed.`);

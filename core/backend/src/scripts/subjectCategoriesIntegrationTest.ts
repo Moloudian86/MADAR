@@ -45,7 +45,7 @@ async function main() {
   await db.onlineSession.createMany({ data: [S(1, 1, 1, 1), S(2, 1, 1, 1), S(3, 1, 2, 1), S(4, 1, null, 1), S(5, 2, 1, 2), S(6, 2, 4, 2)] });
   const V = (id: number, classId: number, subjectId: number, teacherId: number, isPublished = true) => ({ id, classId, subjectId, teacherId, title: "فیلم " + id, aparatHash: "abc" + id, isPublished });
   await db.lessonVideo.createMany({ data: [V(1, 1, 1, 1), V(2, 1, 1, 1, false), V(3, 1, 2, 1), V(4, 2, 1, 2)] });
-  const G = (studentId: number, subjectId: number) => ({ studentId, subjectId, term: 1, examType: "QUIZ", score: 15 });
+  const G = (studentId: number, subjectId: number) => ({ studentId, subjectId, term: 1, examType: "QUIZ", academicYear: "1405-1406", score: 15 });
   await db.grade.createMany({ data: [G(1, 1), G(1, 1), G(1, 2), G(2, 1)] });
 
   const tok = (id: number, role: string) => `${CK}=${signAuthToken({ id, role, passwordChangedAt: null })}`;

@@ -6,10 +6,10 @@ import { SubjectGate, useSubjectParam } from "../../../components/panel/SubjectC
 import { PanelTitle } from "../../../components/panel/PanelUi";
 import { useClassGrades, useSaveGradesBatch, useTeacherClasses } from "../../../hooks/usePanelApi";
 import { FormError } from "../../../lib/api";
-import { EXAM_LABEL, EXAM_ORDER } from "../../../lib/labels";
+import { EXAM_LABEL, EXAM_ORDER, LEVEL_LABEL, LEVEL_ORDER } from "../../../lib/labels";
 import { normalizeDigits } from "../../../lib/validators";
 import { formatNumber } from "../../../lib/format";
-import { ExamType, GradeSheetRow } from "../../../panelTypes";
+import { DescriptiveLevel, ExamType, GradeSheetRow } from "../../../panelTypes";
 import ClassPicker from "./ClassPicker";
 
 const parseScore = (text: string): number | null | "bad" => {
@@ -24,27 +24,31 @@ const parseScore = (text: string): number | null | "bad" => {
  * that really changed. A cell that had a saved score and was cleared is a DELETE request (confirmed first); a cell that was empty and stays empty is ignored.
  * Enter never submits: it moves to the same box of the next student. If saving fails, every typed value stays in the boxes.
  */
-function GradeSheet({ rows, classId, subjectId, term }: { rows: GradeSheetRow[]; classId: number; subjectId: number; term: number }) {
+function GradeSheet({ rows, classId, subjectId, term, mode }: { rows: GradeSheetRow[]; classId: number; subjectId: number; term: number; mode: "DESCRIPTIVE" | "NUMERIC" }) {
   const toast = useToast();
   const save = useSaveGradesBatch();
   const [draft, setDraft] = useState<Record<string, string>>({}); // only the boxes the teacher touched
   const [error, setError] = useState<string | null>(null);
   const key = (studentId: number, t: ExamType) => `${studentId}:${t}`;
-  const original = (r: GradeSheetRow, t: ExamType) => (r.scores[t] === undefined ? "" : String(r.scores[t]));
+  const original = (r: GradeSheetRow, t: ExamType) => mode === "DESCRIPTIVE" ? (r.levels[t] ?? "") : (r.scores[t] === undefined ? "" : String(r.scores[t]));
   const valueOf = (r: GradeSheetRow, t: ExamType) => draft[key(r.studentId, t)] ?? original(r, t);
 
-  type Pending = { k: string; studentId: number; examType: ExamType; score: number | null | "bad"; label: string };
+  type Pending = { k: string; studentId: number; examType: ExamType; score: number | null | "bad"; level: DescriptiveLevel | null; label: string };
   const pending: Pending[] = rows.flatMap((r) => EXAM_ORDER.flatMap((t): Pending[] => {
     const k = key(r.studentId, t);
     if (!(k in draft)) return [];
+    if (mode === "DESCRIPTIVE") {
+      const level = (draft[k] || null) as DescriptiveLevel | null;
+      return level === (r.levels[t] ?? null) ? [] : [{ k, studentId: r.studentId, examType: t, score: null, level, label: "" }];
+    }
     const parsed = parseScore(draft[k]);
     const before = r.scores[t];
-    if (parsed === "bad") return [{ k, studentId: r.studentId, examType: t, score: "bad", label: `${EXAM_LABEL[t]} ${r.firstName} ${r.lastName}` }];
-    if (parsed === null) return before === undefined ? [] : [{ k, studentId: r.studentId, examType: t, score: null, label: "" }]; // cleared a saved score = delete
-    return parsed === before ? [] : [{ k, studentId: r.studentId, examType: t, score: parsed, label: "" }];
+    if (parsed === "bad") return [{ k, studentId: r.studentId, examType: t, score: "bad", level: null, label: `${EXAM_LABEL[t]} ${r.firstName} ${r.lastName}` }];
+    if (parsed === null) return before === undefined ? [] : [{ k, studentId: r.studentId, examType: t, score: null, level: null, label: "" }];
+    return parsed === before ? [] : [{ k, studentId: r.studentId, examType: t, score: parsed, level: null, label: "" }];
   }));
   const invalid = pending.filter((p) => p.score === "bad");
-  const deletions = pending.filter((p) => p.score === null).length;
+  const deletions = pending.filter((p) => p.score === null && p.level === null).length;
 
   async function submit() {
     if (!pending.length || save.isPending) return;
@@ -52,10 +56,10 @@ function GradeSheet({ rows, classId, subjectId, term }: { rows: GradeSheetRow[];
     if (deletions && !window.confirm(`${formatNumber(deletions)} نمرهٔ ثبت‌شده پاک می‌شود. ادامه می‌دهید؟`)) return;
     setError(null);
     try {
-      const changes = pending.map((p) => ({ studentId: p.studentId, examType: p.examType, score: p.score as number | null }));
+      const changes = pending.map((p) => ({ studentId: p.studentId, examType: p.examType, score: p.score as number | null, level: p.level }));
       await save.mutateAsync({ classId, subjectId, term, changes });
       setDraft((d) => { const n = { ...d }; for (const p of pending) delete n[p.k]; return n; }); // the saved values now come from the server
-      toast("success", "نمره‌ها ثبت شد");
+      toast("success", mode === "DESCRIPTIVE" ? "ارزشیابی‌ها ثبت شد" : "نمره‌ها ثبت شد");
     } catch (err) {
       const m = err instanceof FormError ? err.message : "ثبت نمره‌ها انجام نشد";
       setError(m); // the typed values stay in the boxes
@@ -101,11 +105,19 @@ function GradeSheet({ rows, classId, subjectId, term }: { rows: GradeSheetRow[];
                   const changed = pending.find((p) => p.k === k);
                   return (
                     <td key={t} className="p-3 text-center">
+                      {mode === "DESCRIPTIVE" ? (
+                        <select aria-label={`${EXAM_LABEL[t]} ${r.firstName} ${r.lastName}`} value={valueOf(r, t)} disabled={save.isPending}
+                          onChange={(e) => { setDraft((d) => ({ ...d, [k]: e.target.value })); setError(null); }}
+                          className={`w-32 rounded-lg px-2 py-1.5 text-center text-sm ring-1 focus:outline-none focus:ring-2 ${changed ? "bg-amber-50 ring-amber-400" : "ring-primary/20 focus:ring-primary-soft"}`}>
+                          <option value="">—</option>
+                          {LEVEL_ORDER.map((lv) => <option key={lv} value={lv}>{LEVEL_LABEL[lv]}</option>)}
+                        </select>
+                      ) : (
                       <input
                         aria-label={`${EXAM_LABEL[t]} ${r.firstName} ${r.lastName}`} data-col={t} inputMode="decimal" dir="ltr" placeholder="—" value={valueOf(r, t)} disabled={save.isPending}
                         onChange={(e) => { setDraft((d) => ({ ...d, [k]: e.target.value })); setError(null); }} onKeyDown={moveNext}
                         className={`w-20 rounded-lg px-2 py-1.5 text-center text-sm ring-1 focus:outline-none focus:ring-2 ${changed?.score === "bad" ? "bg-red-50 ring-red-400" : changed ? "bg-amber-50 ring-amber-400" : "ring-primary/20 focus:ring-primary-soft"}`}
-                      />
+                      />)}
                     </td>
                   );
                 })}
@@ -136,16 +148,16 @@ export default function TeacherGrades() {
 
   return (
     <>
-      <PanelTitle title="ثبت نمره" subtitle="نمره‌ها را وارد یا ویرایش کنید (Enter = خانهٔ بعدی) و در پایان روی «ثبت نمرات» بزنید. خالی‌کردن یک نمرهٔ ثبت‌شده یعنی حذف آن پس از ثبت. نمره‌ها از ۲۰ هستند." />
+      <PanelTitle title="ثبت نمره" subtitle="ارزشیابی هر دانش‌آموز را وارد کنید و در پایان روی «ثبت نمرات» بزنید. خالی‌کردن یک خانهٔ ثبت‌شده یعنی حذف آن پس از ثبت." />
       <div className="mb-5 flex flex-wrap items-end gap-4">
         <div><label htmlFor="class-picker" className="mb-1 block text-sm font-bold text-primary">کلاس</label><ClassPicker classes={classes.data} value={classId} onChange={(id) => { setPickedClass(id); setPickedSubject(null); }} /></div>
         <Chips label="نیمسال" active={term} onChange={setTerm} items={[{ value: "1", label: "نیمسال اول" }, { value: "2", label: "نیمسال دوم" }]} />
       </div>
 
-      {!cls?.subjects.length ? <EmptyState>شما در این کلاس درسی تدریس نمی‌کنید.</EmptyState> : (
+      {!cls?.subjects.length ? <EmptyState>شما در این کلاس درسی تدریس نمی‌کنید.</EmptyState> : sheet.isError && (sheet.error as Error).message.includes("غیرفعال") ? <EmptyState>ارزشیابی برای این مدرسه غیرفعال است.</EmptyState> : (
         <SubjectGate cards={cls.subjects.map((x) => ({ id: x.id, name: x.title, lines: ["ثبت و ویرایش نمرهٔ دانش‌آموزان"] }))} subject={subjectId} onSubject={setPickedSubject}>
-      {sheet.isLoading ? <Skeleton className="h-64" /> : sheet.isError ? <ErrorState message={(sheet.error as Error).message} onRetry={() => sheet.refetch()} /> : !sheet.data?.length ? <EmptyState>این کلاس دانش‌آموزی ندارد.</EmptyState> : (
-        <GradeSheet key={`${classId}-${subjectId}-${term}`} rows={sheet.data} classId={classId!} subjectId={subjectId!} term={Number(term)} />
+      {sheet.isLoading ? <Skeleton className="h-64" /> : sheet.isError ? <ErrorState message={(sheet.error as Error).message} onRetry={() => sheet.refetch()} /> : !sheet.data?.students.length ? <EmptyState>این کلاس دانش‌آموزی ندارد.</EmptyState> : (
+        <GradeSheet key={`${classId}-${subjectId}-${term}`} rows={sheet.data.students} mode={sheet.data.mode} classId={classId!} subjectId={subjectId!} term={Number(term)} />
       )}
         </SubjectGate>
       )}

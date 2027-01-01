@@ -24,7 +24,7 @@ const section = (t: string) => console.log(`\n${t}`);
 // A tiny generic fake database
 // ---------------------------------------------------------------------------
 type Row = Record<string, any>;
-const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], homework: [], grade: [], attendance: [], subject: [] };
+const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], homework: [], grade: [], attendance: [], subject: [], teachingAssignment: [], schoolInfo: [], featureSetting: [] };
 const nextId: Record<string, number> = {};
 const uniques: Record<string, string[]> = { news: ["slug"], user: ["phone"], teacher: ["userId"], parent: ["phone", "userId"], student: ["nationalCode", "studentCode", "userId"] };
 const fault = { teacherCreate: false };
@@ -38,6 +38,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "OR") return (cond as Row[]).some((c) => matches(row, c));
     if (key === "parentId_studentId") return matches(row, cond as Row);
     if (key === "AND") return (cond as Row[]).every((c) => matches(row, c));
+    if (key === "teachingAssignments" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.teachingAssignment.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
+    if (key === "classSubjects" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.classSubject.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
     const v = row[key];
     if (cond !== null && typeof cond === "object" && !(cond instanceof Date)) {
       if ("is" in cond && key === "user") { const u = tables.user.find((x) => x.id === row.userId); return !!u && matches(u, cond.is); }
@@ -63,9 +67,11 @@ const relations: Record<string, Record<string, (r: Row) => Row | Row[] | null>> 
   news: { category: (n) => tables.newsCategory.find((c) => c.id === n.categoryId) ?? null },
   event: { category: (e) => tables.eventCategory.find((c) => c.id === e.categoryId) ?? null },
   schoolClass: {
+    teachingAssignments: (c) => tables.teachingAssignment.filter((x) => x.classId === c.id),
     homeroomTeacher: (c) => tables.teacher.find((t) => t.id === c.homeroomTeacherId) ?? null,
     students: (c) => tables.student.filter((s) => s.classId === c.id),
   },
+  teachingAssignment: { subject: (a) => tables.subject.find((x) => x.id === a.subjectId) ?? null },
   classSubject: {
     subject: (c) => tables.subject.find((x) => x.id === c.subjectId) ?? null,
     teacher: (c) => tables.teacher.find((t) => t.id === c.teacherId) ?? null,
@@ -161,6 +167,17 @@ function delegate(table: string) {
       tables[table] = tables[table].filter((x) => x !== r);
       return r;
     },
+    upsert: async ({ where, create, update, ...opts }: Row) => {
+      await tick();
+      const key = (where.classId_subjectId ?? where) as Row;
+      const r = rows().find((x) => matches(x, key));
+      if (r) { Object.assign(r, update, { updatedAt: new Date() }); return shape(table, r, opts); }
+      nextId[table] = (nextId[table] ?? 1000) + 1;
+      const row = { id: nextId[table], ...(DEFAULTS[table]?.() ?? {}), ...create };
+      rows().push(row);
+      return shape(table, row, opts);
+    },
+    deleteMany: async ({ where }: Row = {}) => { await tick(); const list = rows().filter((r) => matches(r, where ?? {})); tables[table] = tables[table].filter((r) => !list.includes(r)); return { count: list.length }; },
     updateMany: async ({ where, data }: Row) => {
       await tick();
       const list = rows().filter((r) => matches(r, where));
@@ -354,6 +371,13 @@ async function main() {
   const forbidden = ["passwordHash", "password", "permissions", "mustChangePassword", "$2a$", "$2b$", "09120000001", "09120000002", "09121234567", "userId"];
   const leaked = forbidden.filter((w) => all.includes(w));
   check("no passwordHash / permissions / phone / user id in the timetable answers (admin, teacher, student)", leaked.length === 0, leaked.join(", "));
+
+  section("8. A timetable lesson also assigns the teacher to the subject (TeachingAssignment)");
+  check("sessions created above assigned teacher 1 to Math in class 1", tables.teachingAssignment.some((a) => a.classId === 1 && a.subjectId === 1 && a.teacherId === 1), JSON.stringify(tables.teachingAssignment));
+  const persian = await post({ weekday: "THURSDAY", startTime: "11:00", endTime: "12:00", subjectId: 2, teacherId: 2 }, 1, admin);
+  check("a new Persian lesson assigns teacher 2 to Persian in class 1", persian.status === 201 && tables.teachingAssignment.some((a) => a.classId === 1 && a.subjectId === 2 && a.teacherId === 2), persian.text.slice(0, 200));
+  const del = await call("DELETE", `/panel/admin/schedule/${persian.json?.data?.id}`, undefined, admin);
+  check("deleting the session does NOT delete the assignment", del.status === 200 && tables.teachingAssignment.some((a) => a.classId === 1 && a.subjectId === 2 && a.teacherId === 2));
 
   console.log(`\n${failed === 0 ? "ALL GOOD" : "SOME CHECKS FAILED"}:  ${passed} passed, ${failed} failed.`);
   server.close();

@@ -13,7 +13,7 @@ import { useOverview } from "../../../components/panel/OverviewContext";
 import WeeklySchedule from "../../../components/panel/WeeklySchedule";
 import { useLatestNews } from "../../../hooks/useApi";
 import { formatDate, formatNumber, formatTime } from "../../../lib/format";
-import { ATTENDANCE_LABEL, ATTENDANCE_STYLE, EXAM_LABEL, formatScore, SUBMISSION_LABEL, SUBMISSION_STYLE } from "../../../lib/labels";
+import { ATTENDANCE_LABEL, ATTENDANCE_STYLE, EXAM_LABEL, LEVEL_LABEL, formatScore, SUBMISSION_LABEL, SUBMISSION_STYLE } from "../../../lib/labels";
 
 // These pages are used by BOTH the student panel and the parent panel (the parent sees his child's data).
 
@@ -54,14 +54,15 @@ export function SchedulePage() {
 }
 
 export function GradesPage() {
-  const { grades, gradeSubjects } = useOverview();
+  const { grades, gradeSubjects, gradingMode } = useOverview();
   const [term, setTerm] = useState("1");
   const [subject, setSubject] = useSubjectParam();
   // only the subject chosen (if any); the term filter and the table are unchanged
   const list = grades.filter((g) => String(g.term) === term && g.subjectId === subject);
+  if (gradingMode === "OFF") return (<><PanelTitle title="نمرات" /><EmptyState>ارزشیابی برای این مدرسه غیرفعال است.</EmptyState></>);
   return (
     <>
-      <PanelTitle title="نمرات" subtitle="نمره‌ها از ۲۰ هستند." />
+      <PanelTitle title={gradingMode === "DESCRIPTIVE" ? "ارزشیابی" : "نمرات"} subtitle={gradingMode === "DESCRIPTIVE" ? "ارزشیابی توصیفی: خیلی خوب، خوب، قابل قبول، نیازمند تلاش." : "نمره‌ها از ۲۰ هستند."} />
       <SubjectGate cards={gradeSubjects.map((x) => ({ id: x.subjectId, name: x.subject, lines: gradeLines(x) }))} subject={subject} onSubject={setSubject} noCards="هنوز درسی برای این دانش‌آموز تعریف نشده است.">
       <div className="mb-4"><Chips label="انتخاب نیمسال" active={term} onChange={setTerm} items={[{ value: "1", label: "نیمسال اول" }, { value: "2", label: "نیمسال دوم" }]} /></div>
       {!list.length ? <EmptyState>برای این درس در این نیمسال هنوز نمره‌ای ثبت نشده است.</EmptyState> : (
@@ -72,7 +73,7 @@ export function GradesPage() {
               {list.map((g) => (
                 <tr key={g.id} className="border-t border-primary/10">
                   <td className="p-3 font-bold">{g.subject}</td><td className="p-3">{g.title ?? EXAM_LABEL[g.examType]}{g.examId !== null && <span className="ms-2 rounded-full bg-primary-tint px-2 py-0.5 text-xs text-primary">آزمون آنلاین</span>}</td>
-                  <td className="p-3 font-bold">{formatScore(g.score)}{g.examId !== null && " / ۲۰"}</td><td className="p-3 text-ink/65">{formatDate(g.createdAt)}</td>
+                  <td className="p-3 font-bold">{g.level ? LEVEL_LABEL[g.level] : formatScore(g.score)}{g.examId !== null && g.score !== null && " / ۲۰"}</td><td className="p-3 text-ink/65">{formatDate(g.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,7 +86,8 @@ export function GradesPage() {
 }
 
 export function ReportCardPage() {
-  const { reportCard, student } = useOverview();
+  const { reportCard, student, gradingMode } = useOverview();
+  if (gradingMode === "OFF") return (<><PanelTitle title="کارنامه" /><EmptyState>ارزشیابی و کارنامه برای این مدرسه غیرفعال است.</EmptyState></>);
   return (
     <>
       <PanelTitle title="کارنامه" subtitle={`${student.firstName} ${student.lastName} — میانگین نمره‌ها در هر درس`} />

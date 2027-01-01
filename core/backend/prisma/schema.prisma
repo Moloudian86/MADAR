@@ -62,6 +62,23 @@ enum ExamType {
   CLASSWORK
 }
 
+/// How grades are recorded in THIS school (owner-managed, stored on SchoolInfo). AUTO = descriptive up to
+/// SchoolInfo.descriptiveMaxGrade, numeric above it. OFF = no grading at all. See modules/panel/grading.ts.
+enum GradingMode {
+  AUTO
+  OFF
+  DESCRIPTIVE
+  NUMERIC
+}
+
+/// Descriptive (qualitative) grade level, used instead of a numeric score in descriptive grading.
+enum DescriptiveLevel {
+  VERY_GOOD
+  GOOD
+  ACCEPTABLE
+  NEEDS_EFFORT
+}
+
 // Which service hosts an online class. OTHER = any other site (its name goes in OnlineSession.platformLabel).
 enum OnlinePlatform {
   SKYROOM
@@ -138,6 +155,7 @@ model Teacher {
   user             User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   homeroomClasses  SchoolClass[]
   classSubjects    ClassSubject[]
+  teachingAssignments TeachingAssignment[]
   grades           Grade[]
   homeworks        Homework[]
   exams            Exam[]
@@ -276,6 +294,7 @@ model SchoolClass {
   homeroomTeacher Teacher?       @relation(fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
   students        Student[]
   classSubjects   ClassSubject[]
+  teachingAssignments TeachingAssignment[]
   homeworks       Homework[]
   exams           Exam[]
   onlineSessions  OnlineSession[]
@@ -296,6 +315,7 @@ model Subject {
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   classSubjects ClassSubject[]
+  teachingAssignments TeachingAssignment[]
   grades        Grade[]
   homeworks     Homework[]
   exams         Exam[]
@@ -323,6 +343,27 @@ model ClassSubject {
   @@index([subjectId])
   @@index([teacherId])
   @@map("class_subjects")
+}
+
+/// Who teaches subject Y in class X (independent of the weekly timetable): one teacher per class + subject.
+/// The timetable (ClassSubject) says WHEN; this says WHO is responsible for the subject (grades, homework, exams).
+/// The homeroom teacher may teach every subject of his class even without a row here (see teacher.service.ts).
+model TeachingAssignment {
+  id        Int      @id @default(autoincrement())
+  classId   Int      @map("class_id")
+  subjectId Int      @map("subject_id")
+  teacherId Int      @map("teacher_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  class   SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teacher Teacher     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, subjectId])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@map("teaching_assignments")
 }
 
 // Exam timetable: "class X has an exam of subject Y on a date from start to end time"
@@ -438,7 +479,9 @@ model Grade {
   subjectId    Int      @map("subject_id")
   term         Int      @default(1) // 1 or 2
   examType     ExamType @default(QUIZ) @map("exam_type")
-  score        Decimal  @db.Decimal(5, 2) // e.g. 19.50
+  academicYear String   @map("academic_year") @db.VarChar(20) // e.g. "1405-1406" (the year of the student's class when recorded)
+  score        Decimal? @db.Decimal(5, 2) // e.g. 19.50; NULL in descriptive grading (then `level` is set)
+  level        DescriptiveLevel? // descriptive grade; NULL in numeric grading (then `score` is set)
   recordedById Int?     @map("recorded_by_id") // teacher who entered it
   examId       Int?     @map("exam_id") // set when the score comes from an ONLINE multiple-choice exam (one row per exam + student); NULL = entered by hand (آزمونک, میان‌ترم ...)
   createdAt    DateTime @default(now()) @map("created_at")
@@ -450,6 +493,7 @@ model Grade {
   exam       Exam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
 
   @@unique([examId, studentId]) // MySQL allows many NULLs, so hand-entered grades are not affected
+  @@index([studentId, subjectId, academicYear, term])
   @@index([studentId, term])
   @@index([subjectId])
   @@index([recordedById])
@@ -642,6 +686,10 @@ model SchoolInfo {
   storyText     String?  @map("story_text") @db.Text
   primaryColor  String?  @map("primary_color") @db.VarChar(7)
   accentColor   String?  @map("accent_color") @db.VarChar(7)
+  /// Grading of THIS school (owner-managed, synced from MADAR Central; see modules/panel/grading.ts):
+  /// AUTO = descriptive up to descriptiveMaxGrade, numeric above it. OFF = grading disabled.
+  gradingMode   GradingMode @default(AUTO) @map("grading_mode")
+  descriptiveMaxGrade Int @default(6) @map("descriptive_max_grade")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@map("school_info")

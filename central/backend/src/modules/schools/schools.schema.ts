@@ -3,6 +3,7 @@ import { optionalEmail, optionalPhone, optionalText, pageQuery, phone } from "..
 import { accentColorField, logoUrlField, primaryColorField } from "./branding";
 
 export const SCHOOL_STATUSES = ["PENDING", "ACTIVE", "SUSPENDED", "INACTIVE"] as const;
+export const GRADING_MODES = ["AUTO", "OFF", "DESCRIPTIVE", "NUMERIC"] as const;
 export const SUBSCRIPTION_FILTERS = ["TRIAL", "ACTIVE", "EXPIRED", "CANCELLED", "NONE", "ENDING_SOON"] as const;
 
 export const createSchoolSchema = z
@@ -29,6 +30,8 @@ export const createSchoolSchema = z
     experienceYears: z.number().int().min(0).max(200).nullish(),
     primaryColor: primaryColorField,
     accentColor: accentColorField,
+    gradingMode: z.enum(GRADING_MODES).optional(),
+    descriptiveMaxGrade: z.number().int().min(1).max(12).optional(),
   })
   .strict();
 
@@ -48,5 +51,6 @@ export const SCHOOL_FIELD_LABELS: Record<string, string> = {
   contactName: "نام مسئول", contactPhone: "تلفن مسئول", contactEmail: "ایمیل مسئول", notes: "یادداشت", logoUrl: "لوگو", primaryColor: "رنگ اصلی", accentColor: "رنگ تأکیدی",
   slogan: "شعار مدرسه", shortIntro: "متن معرفی کوتاه", about: "درباره مدرسه", philosophy: "فلسفهٔ تربیتی", storyText: "متن انیمیشن اسکرول",
   workingHours: "ساعت کاری", principalName: "نام مدیر مدرسه", experienceYears: "سابقهٔ کار (سال)",
+  gradingMode: "حالت ارزشیابی", descriptiveMaxGrade: "آخرین پایهٔ توصیفی",
 };
 export const SCHOOL_STATUS_LABELS: Record<(typeof SCHOOL_STATUSES)[number], string> = { PENDING: "در انتظار فعال‌سازی", ACTIVE: "فعال", SUSPENDED: "تعلیق", INACTIVE: "غیرفعال" };

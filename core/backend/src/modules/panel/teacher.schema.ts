@@ -1,4 +1,4 @@
-import { AttendanceStatus, ExamType } from "@prisma/client";
+import { AttendanceStatus, DescriptiveLevel, ExamType } from "@prisma/client";
 import { z } from "zod";
 
 /** "2026-10-21" -> Date at midnight UTC (our DATE columns are stored without time). */
@@ -32,15 +32,27 @@ export const gradesQuery = z.object({
   term: z.coerce.number().int().min(1).max(2).default(1),
 });
 
+const scoreValue = z.coerce.number().min(0, "نمره نمی‌تواند منفی باشد").max(20, "نمره حداکثر ۲۰ است");
+const levelValue = z.enum(["VERY_GOOD", "GOOD", "ACCEPTABLE", "NEEDS_EFFORT"], { errorMap: () => ({ message: "سطح توصیفی نامعتبر است" }) }) satisfies z.ZodType<DescriptiveLevel>;
+
+/**
+ * One hand-entered grade: a numeric `score` XOR a descriptive `level` (which one is required depends on the
+ * school's grading mode for the class grade — checked in the service). Old numeric payloads keep working.
+ */
 export const saveGradeSchema = z.object({
   studentId: id,
   subjectId: id,
   term: z.coerce.number().int().min(1).max(2),
   examType: z.nativeEnum(ExamType),
-  score: z.coerce.number().min(0, "نمره نمی‌تواند منفی باشد").max(20, "نمره حداکثر ۲۰ است"),
+  score: z.union([z.null(), scoreValue]).nullish(),
+  level: levelValue.nullish(),
 });
 
-/** Several scores of one class / subject / term at once. score = null means «delete this hand-entered score» (only sent when the teacher cleared a saved score and pressed save). */
+/**
+ * Several grades of one class / subject / term at once. Each change is {studentId, examType, score, level}:
+ * score XOR level (per the grading mode); BOTH null/absent means «delete this hand-entered grade»
+ * (only sent when the teacher cleared a saved grade and pressed save).
+ */
 export const saveGradesBatchSchema = z.object({
   classId: id,
   subjectId: id,
@@ -48,7 +60,8 @@ export const saveGradesBatchSchema = z.object({
   changes: z.array(z.object({
     studentId: id,
     examType: z.nativeEnum(ExamType),
-    score: z.union([z.null(), z.coerce.number().min(0, "نمره نمی‌تواند منفی باشد").max(20, "نمره حداکثر ۲۰ است")]),
+    score: z.union([z.null(), scoreValue]).nullish(),
+    level: levelValue.nullish(),
   })).min(1, "تغییری برای ثبت وجود ندارد").max(600, "تعداد تغییرات بیش از حد مجاز است"),
 });
 

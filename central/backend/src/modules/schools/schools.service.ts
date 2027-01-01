@@ -17,12 +17,13 @@ export function schoolDto(s: SchoolWithSub, now: Date = new Date()) {
     logoUrl: s.logoUrl, primaryColor: s.primaryColor, accentColor: s.accentColor,
     slogan: s.slogan, shortIntro: s.shortIntro, about: s.about, philosophy: s.philosophy, storyText: s.storyText,
     workingHours: s.workingHours, principalName: s.principalName, experienceYears: s.experienceYears,
+    gradingMode: s.gradingMode, descriptiveMaxGrade: s.descriptiveMaxGrade,
     installationId: s.installationId, productVersion: s.productVersion, schemaVersion: s.schemaVersion, lastReportAt: s.lastReportAt,
     createdAt: s.createdAt, updatedAt: s.updatedAt, subscription: s.subscription ? subscriptionView(s.subscription, now) : null,
   };
 }
 
-const EDITABLE = ["name", "shortName", "schoolType", "phone", "email", "address", "city", "contactName", "contactPhone", "contactEmail", "notes", "logoUrl", "primaryColor", "accentColor", "slogan", "shortIntro", "about", "philosophy", "storyText", "workingHours", "principalName", "experienceYears"] as const;
+const EDITABLE = ["name", "shortName", "schoolType", "phone", "email", "address", "city", "contactName", "contactPhone", "contactEmail", "notes", "logoUrl", "primaryColor", "accentColor", "slogan", "shortIntro", "about", "philosophy", "storyText", "workingHours", "principalName", "experienceYears", "gradingMode", "descriptiveMaxGrade"] as const;
 
 function subscriptionWhere(filter: (typeof SUBSCRIPTION_FILTERS)[number], now: Date): Prisma.SchoolWhereInput {
   const today = todayUtc(now);

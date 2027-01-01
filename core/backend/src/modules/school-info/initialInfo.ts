@@ -4,18 +4,22 @@
  * Persian defaults (using the school name) so a fresh site never looks empty/broken.
  * The owner edits them later in MADAR Central and they sync here. No invented phone/address/email.
  */
+import type { GradingMode } from "@prisma/client";
+
 export interface InitialInfoInput {
   name?: string | null; shortName?: string | null; schoolType?: string | null; logoUrl?: string | null;
   primaryColor?: string | null; accentColor?: string | null;
   slogan?: string; shortIntro?: string; about?: string; philosophy?: string; storyText?: string | null;
   address?: string; phone?: string; email?: string; workingHours?: string; principalName?: string | null;
   experienceYears?: number | null;
+  gradingMode?: GradingMode; descriptiveMaxGrade?: number;
 }
 export interface InitialInfoData {
   name: string; slogan: string; shortIntro: string; about: string; philosophy: string; address: string;
   phone: string; email: string; workingHours: string; heroImageUrl: string; aboutImageUrl: string;
   shortName?: string | null; schoolType?: string | null; logoUrl?: string | null;
   primaryColor?: string | null; accentColor?: string | null; storyText?: string | null; principalName?: string | null;
+  gradingMode?: GradingMode; descriptiveMaxGrade?: number;
 }
 export type InitialInfoResult = { ok: true; data: InitialInfoData } | { ok: false; message: string };
 export const NAME_REQUIRED_MESSAGE = "این نصب هنوز اطلاعات مدرسه ندارد؛ برای ساخت آن نام مدرسه الزامی است (--name)";
@@ -59,5 +63,7 @@ export function initialSchoolInfoData(input: InitialInfoInput): InitialInfoResul
   for (const key of ["shortName", "schoolType", "logoUrl", "primaryColor", "accentColor", "principalName"] as const) {
     if (input[key] !== undefined) (data as unknown as Record<string, string | null>)[key] = input[key] ?? null;
   }
+  if (input.gradingMode !== undefined) data.gradingMode = input.gradingMode;
+  if (input.descriptiveMaxGrade !== undefined) data.descriptiveMaxGrade = input.descriptiveMaxGrade;
   return { ok: true, data };
 }

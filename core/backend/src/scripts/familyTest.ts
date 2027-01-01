@@ -25,7 +25,7 @@ const section = (t: string) => console.log(`\n${t}`);
 // A tiny generic fake database
 // ---------------------------------------------------------------------------
 type Row = Record<string, any>;
-const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], examQuestion: [], examOption: [], examSubmission: [], examAnswer: [], homework: [], homeworkSubmission: [], grade: [], attendance: [], subject: [] };
+const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], examQuestion: [], examOption: [], examSubmission: [], examAnswer: [], homework: [], homeworkSubmission: [], grade: [], attendance: [], subject: [], teachingAssignment: [], schoolInfo: [], featureSetting: [] };
 const nextId: Record<string, number> = {};
 const uniques: Record<string, string[]> = { news: ["slug"], user: ["phone"], teacher: ["userId"], parent: ["phone", "userId"], student: ["nationalCode", "studentCode", "userId"] };
 const fault = { teacherCreate: false };
@@ -39,6 +39,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (key === "OR") return (cond as Row[]).some((c) => matches(row, c));
     if (key === "parentId_studentId" || key === "homeworkId_studentId" || key === "examId_studentId") return matches(row, cond as Row);
     if (key === "AND") return (cond as Row[]).every((c) => matches(row, c));
+    if (key === "teachingAssignments" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.teachingAssignment.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
+    if (key === "classSubjects" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.classSubject.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
     const v = row[key];
     if (cond instanceof Date) return v instanceof Date && v.getTime() === cond.getTime();
     if (cond !== null && typeof cond === "object" && !(cond instanceof Date)) {
@@ -65,9 +69,11 @@ const relations: Record<string, Record<string, (r: Row) => Row | Row[] | null>> 
   news: { category: (n) => tables.newsCategory.find((c) => c.id === n.categoryId) ?? null },
   event: { category: (e) => tables.eventCategory.find((c) => c.id === e.categoryId) ?? null },
   schoolClass: {
+    teachingAssignments: (c) => tables.teachingAssignment.filter((x) => x.classId === c.id),
     homeroomTeacher: (c) => tables.teacher.find((t) => t.id === c.homeroomTeacherId) ?? null,
     students: (c) => tables.student.filter((s) => s.classId === c.id),
   },
+  teachingAssignment: { subject: (a) => tables.subject.find((x) => x.id === a.subjectId) ?? null },
   classSubject: {
     subject: (c) => tables.subject.find((x) => x.id === c.subjectId) ?? null,
     teacher: (c) => tables.teacher.find((t) => t.id === c.teacherId) ?? null,
@@ -215,6 +221,16 @@ function delegate(table: string) {
       if (!r) throw new Prisma.PrismaClientKnownRequestError("not found", { code: "P2025", clientVersion: "test" });
       cascade(table, r);
       return r;
+    },
+    upsert: async ({ where, create, update, ...opts }: Row) => {
+      await tick();
+      const key = (where.classId_subjectId ?? where) as Row;
+      const r = rows().find((x) => matches(x, key));
+      if (r) { Object.assign(r, update, { updatedAt: new Date() }); return shape(table, r, opts); }
+      nextId[table] = (nextId[table] ?? 1000) + 1;
+      const row = { id: nextId[table], ...(DEFAULTS[table]?.() ?? {}), ...create };
+      rows().push(row);
+      return shape(table, row, opts);
     },
     deleteMany: async ({ where }: Row = {}) => { await tick(); const list = rows().filter((r) => matches(r, where ?? {})); list.forEach((r) => cascade(table, r)); return { count: list.length }; },
     createMany: async ({ data }: Row) => {

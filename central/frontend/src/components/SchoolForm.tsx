@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { SchoolInput } from "../lib/types";
+import type { GradingMode, SchoolInput } from "../lib/types";
 import { Button, ErrorBox, Field, fieldErrors, inputClass } from "./ui";
 
-export const emptySchool: SchoolInput = { name: "", shortName: "", schoolType: "", phone: "", email: "", address: "", city: "", contactName: "", contactPhone: "", contactEmail: "", notes: "", logoUrl: "", primaryColor: "", accentColor: "", slogan: "", shortIntro: "", about: "", philosophy: "", storyText: "", workingHours: "", principalName: "", experienceYears: "" };
+export const emptySchool: SchoolInput = { name: "", shortName: "", schoolType: "", phone: "", email: "", address: "", city: "", contactName: "", contactPhone: "", contactEmail: "", notes: "", logoUrl: "", primaryColor: "", accentColor: "", slogan: "", shortIntro: "", about: "", philosophy: "", storyText: "", workingHours: "", principalName: "", experienceYears: "", gradingMode: "AUTO", descriptiveMaxGrade: "6" };
 
 const faDigits = (s: string) => s.replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 const PHONE = /^[0-9+\-() ]{5,30}$/;
@@ -21,6 +21,10 @@ export function validateSchool(v: SchoolInput): Record<string, string> {
   if (v.primaryColor.trim() && !/^#[0-9a-fA-F]{6}$/.test(v.primaryColor.trim())) e.primaryColor = "رنگ باید به شکل #RRGGBB باشد";
   if (v.accentColor.trim() && !/^#[0-9a-fA-F]{6}$/.test(v.accentColor.trim())) e.accentColor = "رنگ باید به شکل #RRGGBB باشد";
   if (v.logoUrl.trim() && !/^https:\/\/\S+$/.test(v.logoUrl.trim())) e.logoUrl = "آدرس لوگو باید با https شروع شود";
+  if (v.gradingMode === "AUTO" || v.gradingMode === "DESCRIPTIVE") {
+    const g = Number(faDigits(v.descriptiveMaxGrade.trim()));
+    if (!Number.isInteger(g) || g < 1 || g > 12) e.descriptiveMaxGrade = "آخرین پایهٔ توصیفی باید عددی بین ۱ تا ۱۲ باشد";
+  }
   return e;
 }
 
@@ -29,7 +33,7 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof SchoolInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
+  const set = (k: keyof SchoolInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +42,7 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
     setErrors(local);
     if (Object.keys(local).length) return;
     setBusy(true);
-    try { await onSubmit({ ...v, name: v.name.trim(), experienceYears: v.experienceYears.trim() ? Number(v.experienceYears) : null } as unknown as SchoolInput); }
+    try { await onSubmit({ ...v, name: v.name.trim(), experienceYears: v.experienceYears.trim() ? Number(v.experienceYears) : null, descriptiveMaxGrade: Number(faDigits(v.descriptiveMaxGrade.trim())) || 6 } as unknown as SchoolInput); }
     catch (err) { setErrors(fieldErrors(err)); setServerError(err); }
     finally { setBusy(false); }
   }
@@ -98,6 +102,21 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
         </div>
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-3 text-base font-extrabold text-navy">ارزشیابی</legend>
+        <Field label="حالت ارزشیابی" error={errors.gradingMode} hint="روش ثبت نمره و کارنامه در سایت مدرسه">
+          {(id, invalid) => (
+            <select id={id} value={v.gradingMode} onChange={set("gradingMode")} aria-invalid={invalid} className={`${inputClass} ${invalid ? "border-red-400" : ""}`}>
+              <option value="AUTO">خودکار (پایه‌های پایین توصیفی، بالاتر عددی)</option>
+              <option value="OFF">خاموش (بدون نمره و کارنامه)</option>
+              <option value="DESCRIPTIVE">توصیفی (خیلی خوب، خوب، قابل قبول، نیازمند تلاش)</option>
+              <option value="NUMERIC">عددی (۰ تا ۲۰)</option>
+            </select>
+          )}
+        </Field>
+        {(v.gradingMode === "AUTO" || v.gradingMode === "DESCRIPTIVE") &&
+          text("descriptiveMaxGrade", "آخرین پایهٔ توصیفی", { ltr: true, type: "number", hint: "پایه‌های تا این عدد توصیفی‌اند (۱ تا ۱۲)" })}
+      </fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-base font-extrabold text-navy">مسئول / شخص رابط</legend>
         {text("contactName", "نام مسئول", { required: true })}
         {text("contactPhone", "تلفن مسئول", { ltr: true })}
@@ -114,5 +133,9 @@ export function SchoolForm({ initial, submitLabel, onSubmit, onCancel }: { initi
   );
 }
 
-export const schoolToInput = (s: Partial<Record<keyof SchoolInput, string | number | null>>): SchoolInput =>
-  Object.fromEntries((Object.keys(emptySchool) as (keyof SchoolInput)[]).map((k) => [k, s[k] == null ? "" : String(s[k])])) as unknown as SchoolInput;
+export const schoolToInput = (s: Partial<Record<keyof SchoolInput, string | number | null>>): SchoolInput => {
+  const input = Object.fromEntries((Object.keys(emptySchool) as (keyof SchoolInput)[]).map((k) => [k, s[k] == null ? "" : String(s[k])])) as unknown as SchoolInput;
+  if (!input.gradingMode) input.gradingMode = "AUTO" as GradingMode;
+  if (!input.descriptiveMaxGrade) input.descriptiveMaxGrade = "6";
+  return input;
+};

@@ -23,11 +23,15 @@ export const coreConfigSchema = z.object({
     storyText: z.string().max(10000), address: z.string().max(500), phone: z.string().max(50), email: z.string().max(191),
     workingHours: z.string().max(255), principalName: z.string().max(120).nullable(),
     experienceYears: z.number().int().min(0).max(200).nullable(),
+    // Grading mode (owner-managed). Optional: an older Central that does not send it leaves the school's mode untouched.
+    gradingMode: z.enum(["AUTO", "OFF", "DESCRIPTIVE", "NUMERIC"]).optional(),
+    descriptiveMaxGrade: z.number().int().min(0).max(20).optional(),
   }).strict(),
   theme: z.object({ primaryColor: hex6, accentColor: hex6 }).strict(),
   features: z.object({ disabled: z.array(z.object({ moduleKey: z.string().min(1).max(40), role: z.enum(["ADMIN", "STAFF", "TEACHER", "STUDENT", "PARENT"]) }).strict()).max(500) }).strict(),
   subscription: z.object({ status: z.enum(["TRIAL", "ACTIVE", "EXPIRED", "CANCELLED"]), planName: z.string().max(100).nullable(), startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().nullable(),
   license: z.object({ schoolStatus: z.enum(["PENDING", "ACTIVE", "SUSPENDED", "INACTIVE"]) }).strict(),
+  grading: z.object({ mode: z.enum(["AUTO", "OFF", "DESCRIPTIVE", "NUMERIC"]), descriptiveMaxGrade: z.number().int().min(1).max(12) }).strict().optional(),
 }).strict();
 export type CoreConfig = z.infer<typeof coreConfigSchema>;
 

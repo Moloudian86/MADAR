@@ -94,11 +94,27 @@ export async function classSchedule(classId: number) {
   };
 }
 
+/**
+ * A timetable lesson with a teacher also makes him THE teacher of that class + subject (TeachingAssignment),
+ * so grades/homework work even for lessons that are later removed from the timetable.
+ * Deleting a session never deletes the assignment (see deleteSession).
+ */
+async function syncAssignment(tx: Tx, classId: number, subjectId: number, teacherId: number | null) {
+  if (teacherId === null) return;
+  await tx.teachingAssignment.upsert({
+    where: { classId_subjectId: { classId, subjectId } },
+    create: { classId, subjectId, teacherId },
+    update: { teacherId },
+  });
+}
+
 export async function createSession(classId: number, input: { weekday: Weekday; startTime: string; endTime: string; subjectId: number; teacherId?: number | null }) {
   const slot: Slot = { ...input, teacherId: input.teacherId ?? null };
   return prisma.$transaction(async (tx) => {
     await validate(tx, classId, slot);
-    return present(await tx.classSubject.create({ data: { classId, ...slot }, select: rowSelect }));
+    const row = await tx.classSubject.create({ data: { classId, ...slot }, select: rowSelect });
+    await syncAssignment(tx, classId, slot.subjectId, slot.teacherId);
+    return present(row);
   });
 }
 
@@ -110,10 +126,13 @@ export async function updateSession(id: number, patch: Partial<Slot>) {
     const slot = { weekday: patch.weekday ?? cur.weekday, startTime: patch.startTime ?? cur.startTime, endTime: patch.endTime ?? cur.endTime, subjectId: patch.subjectId ?? cur.subjectId, teacherId: patch.teacherId === undefined ? cur.teacherId : patch.teacherId };
     if (!slot.weekday || !slot.startTime || !slot.endTime) throw ApiError.badRequest("روز و ساعت شروع و پایان باید مشخص شود");
     await validate(tx, cur.classId, slot as Slot, id, slot.subjectId !== cur.subjectId);
-    return present(await tx.classSubject.update({ where: { id }, data: slot, select: rowSelect }));
+    const row = await tx.classSubject.update({ where: { id }, data: slot, select: rowSelect });
+    await syncAssignment(tx, cur.classId, slot.subjectId, slot.teacherId);
+    return present(row);
   });
 }
 
+/** Deletes ONE timetable session only. The TeachingAssignment of that class + subject stays: the teacher keeps his subject (grades, homework). */
 export async function deleteSession(id: number) {
   try {
     await prisma.classSubject.delete({ where: { id } });

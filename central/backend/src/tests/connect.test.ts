@@ -20,7 +20,7 @@ class MemStore implements ConnectStore {
   nonces = new Set<string>();
   events: { action: string; schoolId: number; summary: string; details?: unknown }[] = [];
   schoolStatus = "PENDING";
-  config: CoreConfig = { school: { name: "مدرسهٔ آزمایشی", shortName: null, schoolType: "دبیرستان", logoUrl: null, slogan: "شعار آزمایشی", shortIntro: "معرفی کوتاه", about: "دربارهٔ مدرسهٔ آزمایشی", philosophy: "فلسفهٔ آزمایشی", storyText: "آغاز | متن آغاز", address: "نشانی آزمایشی", phone: "02112345678", email: "info@test.example", workingHours: "شنبه تا چهارشنبه", principalName: "مدیر آزمایشی", experienceYears: 12 }, theme: { primaryColor: "#0B6E4F", accentColor: null }, features: { disabled: [{ moduleKey: "onlineExams", role: "STUDENT" }] }, subscription: { status: "ACTIVE", planName: "پایه", startsAt: "2026-01-01", endsAt: "2027-01-01" }, license: { schoolStatus: "ACTIVE" } };
+  config: CoreConfig = { school: { name: "مدرسهٔ آزمایشی", shortName: null, schoolType: "دبیرستان", logoUrl: null, slogan: "شعار آزمایشی", shortIntro: "معرفی کوتاه", about: "دربارهٔ مدرسهٔ آزمایشی", philosophy: "فلسفهٔ آزمایشی", storyText: "آغاز | متن آغاز", address: "نشانی آزمایشی", phone: "02112345678", email: "info@test.example", workingHours: "شنبه تا چهارشنبه", principalName: "مدیر آزمایشی", experienceYears: 12 }, theme: { primaryColor: "#0B6E4F", accentColor: null }, grading: { mode: "AUTO", descriptiveMaxGrade: 6 }, features: { disabled: [{ moduleKey: "onlineExams", role: "STUDENT" }] }, subscription: { status: "ACTIVE", planName: "پایه", startsAt: "2026-01-01", endsAt: "2027-01-01" }, license: { schoolStatus: "ACTIVE" } };
   async findInstallation(id: string) { const i = this.installations.get(id); return i ? { schoolId: i.schoolId, installationId: id, publicKey: i.publicKey, status: i.status, disabledAt: i.disabledAt } : null; }
   async codeByHash(hash: string) { return this.codes.get(hash) ?? null; }
   async claimNonce(id: string, nonce: string) { const k = `${id}:${nonce}`; if (this.nonces.has(k)) return false; this.nonces.add(k); return true; }
@@ -157,8 +157,8 @@ async function main() {
   clock = new Date(clock.getTime() + 60_000);
   r = await handleHeartbeat(deps, request(CONNECT_PATHS.heartbeat, hbBody(null)));
   const cfg = data(r).config as CoreConfig, v = data(r).configVersion as string;
-  ok("first sync: the config is sent (name, colours, contract limits, subscription)", r.status === 200 && cfg.school.name === "مدرسهٔ آزمایشی" && cfg.theme.primaryColor === "#0B6E4F" && cfg.features.disabled[0].moduleKey === "onlineExams" && cfg.subscription?.status === "ACTIVE" && v === configVersionOf(cfg));
-  ok("the config has NO people data and no secret (only the allow-listed groups)", JSON.stringify(Object.keys(cfg).sort()) === JSON.stringify(["features", "license", "school", "subscription", "theme"]) && !/password|secret|private|student|parent|teacher/i.test(JSON.stringify(cfg).replace(/onlineExams|STUDENT/g, "")));
+  ok("first sync: the config is sent (name, colours, contract limits, subscription)", r.status === 200 && cfg.school.name === "مدرسهٔ آزمایشی" && cfg.theme.primaryColor === "#0B6E4F" && cfg.features.disabled[0].moduleKey === "onlineExams" && cfg.subscription?.status === "ACTIVE" && cfg.grading.mode === "AUTO" && cfg.grading.descriptiveMaxGrade === 6 && v === configVersionOf(cfg));
+  ok("the config has NO people data and no secret (only the allow-listed groups)", JSON.stringify(Object.keys(cfg).sort()) === JSON.stringify(["features", "grading", "license", "school", "subscription", "theme"]) && !/password|secret|private|student|parent|teacher/i.test(JSON.stringify(cfg).replace(/onlineExams|STUDENT/g, "")));
   clock = new Date(clock.getTime() + 60_000);
   r = await handleHeartbeat(deps, request(CONNECT_PATHS.heartbeat, hbBody(v)));
   ok("same version reported -> no config is sent again (config = null)", r.status === 200 && data(r).config === null && data(r).configVersion === v);

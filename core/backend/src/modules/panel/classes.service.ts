@@ -119,3 +119,96 @@ export async function moveStudent(studentId: number, classId: number | null) {
   });
   return { ...updated, classId: updated.class?.id ?? null, className: updated.class?.name ?? null };
 }
+
+// ---------------------------------------------------------------------------
+// Teachers of a class (TeachingAssignment): who teaches each subject, with or
+// without a weekly timetable. The homeroom teacher is separate (SchoolClass).
+// ---------------------------------------------------------------------------
+
+/** The active subjects of a grade: subjects of that grade + subjects used in every grade (gradeLevel = null). */
+export async function subjectsForGrade(gradeLevel: number) {
+  return prisma.subject.findMany({
+    where: { isActive: true, OR: [{ gradeLevel: null }, { gradeLevel }] },
+    select: { id: true, title: true },
+    orderBy: [{ title: "asc" }, { id: "asc" }],
+  });
+}
+
+async function classOr404(id: number) {
+  const cls = await prisma.schoolClass.findUnique({ where: { id }, select: { id: true, gradeLevel: true, homeroomTeacherId: true } });
+  if (!cls) throw ApiError.notFound("کلاس پیدا نشد");
+  return cls;
+}
+
+/** Every subject of the class grade with its assigned teacher (teacherId = null: nobody assigned yet). */
+export async function getClassTeachers(id: number) {
+  const cls = await classOr404(id);
+  const [subjects, assignments] = await Promise.all([
+    subjectsForGrade(cls.gradeLevel),
+    prisma.teachingAssignment.findMany({ where: { classId: id }, select: { subjectId: true, teacherId: true } }),
+  ]);
+  const bySubject = new Map(assignments.map((a) => [a.subjectId, a.teacherId]));
+  return {
+    homeroomTeacherId: cls.homeroomTeacherId,
+    subjects: subjects.map((sub) => ({ subjectId: sub.id, title: sub.title, teacherId: bySubject.get(sub.id) ?? null })),
+  };
+}
+
+/**
+ * Saves the listed assignments (upsert) / removals (teacherId = null), all or nothing.
+ * A subject must belong to the class grade, and a NEW teacher must be able to teach
+ * (keeping the teacher a subject already has is always fine, like the homeroom teacher).
+ */
+export async function setClassTeachers(id: number, input: { assignments: { subjectId: number; teacherId: number | null }[] }) {
+  const cls = await classOr404(id);
+  const subjectIds = input.assignments.map((a) => a.subjectId);
+  if (new Set(subjectIds).size !== subjectIds.length) throw ApiError.badRequest("یک درس دوبار در فهرست آمده است");
+
+  const allowed = new Set((await subjectsForGrade(cls.gradeLevel)).map((sub) => sub.id));
+  for (const a of input.assignments) {
+    if (!allowed.has(a.subjectId)) throw ApiError.badRequest("درس انتخاب‌شده مربوط به پایهٔ این کلاس نیست یا غیرفعال است");
+  }
+
+  const current = new Map(
+    (await prisma.teachingAssignment.findMany({ where: { classId: id }, select: { subjectId: true, teacherId: true } })).map((a) => [a.subjectId, a.teacherId])
+  );
+  const newTeacherIds = [...new Set(input.assignments.filter((a) => a.teacherId !== null && current.get(a.subjectId) !== a.teacherId).map((a) => a.teacherId as number))];
+  if (newTeacherIds.length) {
+    const teachers = await prisma.teacher.findMany({
+      where: { id: { in: newTeacherIds } },
+      select: { id: true, isActive: true, user: { select: { isActive: true } } },
+    });
+    if (teachers.length !== newTeacherIds.length) throw ApiError.badRequest("معلم انتخاب‌شده وجود ندارد");
+    if (teachers.some((t) => !canTeach(t))) throw ApiError.badRequest("معلم انتخاب‌شده غیرفعال است");
+  }
+
+  await prisma.$transaction(
+    input.assignments.map((a) =>
+      a.teacherId === null
+        ? prisma.teachingAssignment.deleteMany({ where: { classId: id, subjectId: a.subjectId } })
+        : prisma.teachingAssignment.upsert({
+            where: { classId_subjectId: { classId: id, subjectId: a.subjectId } },
+            create: { classId: id, subjectId: a.subjectId, teacherId: a.teacherId },
+            update: { teacherId: a.teacherId },
+          })
+    )
+  );
+  return getClassTeachers(id);
+}
+
+/** «معلم کلاس همهٔ درس‌ها را تدریس می‌کند»: assigns the homeroom teacher to every subject of the class grade. */
+export async function assignHomeroomToAllSubjects(id: number) {
+  const cls = await classOr404(id);
+  if (cls.homeroomTeacherId === null) throw ApiError.badRequest("این کلاس معلم کلاس (مربی) ندارد؛ ابتدا معلم کلاس را انتخاب کنید");
+  const subjects = await subjectsForGrade(cls.gradeLevel);
+  await prisma.$transaction(
+    subjects.map((sub) =>
+      prisma.teachingAssignment.upsert({
+        where: { classId_subjectId: { classId: id, subjectId: sub.id } },
+        create: { classId: id, subjectId: sub.id, teacherId: cls.homeroomTeacherId as number },
+        update: { teacherId: cls.homeroomTeacherId as number },
+      })
+    )
+  );
+  return getClassTeachers(id);
+}

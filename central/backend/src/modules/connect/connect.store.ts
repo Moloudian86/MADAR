@@ -67,6 +67,7 @@ export const prismaConnectStore: ConnectStore = {
         principalName: s.principalName, experienceYears: s.experienceYears,
       },
       theme: { primaryColor: s.primaryColor, accentColor: s.accentColor },
+      grading: { mode: s.gradingMode as CoreConfig["grading"]["mode"], descriptiveMaxGrade: s.descriptiveMaxGrade },
       features: { disabled },
       subscription: s.subscription ? { status: effectiveStatus(s.subscription, now), planName: s.subscription.planName, startsAt: formatDay(s.subscription.startsAt), endsAt: formatDay(s.subscription.endsAt) } : null,
       license: { schoolStatus: s.status },

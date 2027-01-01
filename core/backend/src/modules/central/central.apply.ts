@@ -37,6 +37,9 @@ export async function applyCentralConfig(cfg: CoreConfig, io: ApplyIO): Promise<
       slogan: cfg.school.slogan, shortIntro: cfg.school.shortIntro, about: cfg.school.about, philosophy: cfg.school.philosophy,
       storyText: cfg.school.storyText, address: cfg.school.address, phone: cfg.school.phone, email: cfg.school.email,
       workingHours: cfg.school.workingHours, principalName: cfg.school.principalName, experienceYears: cfg.school.experienceYears,
+      ...(cfg.school.gradingMode !== undefined ? { gradingMode: cfg.school.gradingMode } : {}),
+      ...(cfg.school.descriptiveMaxGrade !== undefined ? { descriptiveMaxGrade: cfg.school.descriptiveMaxGrade } : {}),
+      ...(cfg.grading ? { gradingMode: cfg.grading.mode, descriptiveMaxGrade: cfg.grading.descriptiveMaxGrade } : {}),
     });
     out.applied.push("brand");
   } catch (e) { out.skipped.push({ part: "brand", reason: why(e) }); }

@@ -138,6 +138,7 @@ export async function seedAcademic(prisma: PrismaClient, log: (ok: boolean, text
         subjectId: sub.id,
         term: 1,
         examType,
+        academicYear,
         score: Math.round((14 + rnd() * 6) * 4) / 4, // 14 .. 20 in steps of 0.25
         recordedById: teacherOf(si).id,
       }))

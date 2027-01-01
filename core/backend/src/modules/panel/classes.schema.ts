@@ -23,3 +23,15 @@ export const updateClassSchema = z
 export const moveStudentSchema = z.object({ classId: z.coerce.number().int().positive().nullable() }).strict();
 
 export const classListQuery = z.object({ gradeLevel: z.coerce.number().int().min(1).optional(), academicYear: z.string().trim().max(20).optional() });
+
+/**
+ * The teachers of one class, subject by subject: teacherId = null removes the assignment of that subject.
+ * Only the subjects listed are touched; a subject that is not listed keeps its current teacher.
+ */
+export const classTeachersSchema = z
+  .object({
+    assignments: z
+      .array(z.object({ subjectId: z.coerce.number().int().positive(), teacherId }).strict())
+      .max(200, "تعداد درس‌ها بیش از حد مجاز است"),
+  })
+  .strict();

@@ -2,6 +2,7 @@ export type SchoolStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "INACTIVE";
 export type SubscriptionStatus = "TRIAL" | "ACTIVE" | "EXPIRED" | "CANCELLED";
 export type FeatureRole = "ADMIN" | "STAFF" | "TEACHER" | "STUDENT" | "PARENT";
 export type CodeStatus = "ACTIVE" | "USED" | "REVOKED" | "EXPIRED";
+export type GradingMode = "AUTO" | "OFF" | "DESCRIPTIVE" | "NUMERIC";
 
 export interface PageMeta { page: number; limit: number; total: number; totalPages: number }
 export interface Owner { id: number; username: string; displayName: string }
@@ -17,6 +18,7 @@ export interface School {
   logoUrl?: string | null; primaryColor?: string | null; accentColor?: string | null;
   slogan?: string | null; shortIntro?: string | null; about?: string | null; philosophy?: string | null; storyText?: string | null;
   workingHours?: string | null; principalName?: string | null; experienceYears?: number | null;
+  gradingMode?: GradingMode; descriptiveMaxGrade?: number;
   createdAt: string; updatedAt: string; subscription: SubscriptionView | null;
 }
 export interface SchoolDetail extends School { disabledFeatureCount: number; activationCodeCount: number }
@@ -26,6 +28,7 @@ export interface SchoolInput {
   logoUrl: string; primaryColor: string; accentColor: string;
   slogan: string; shortIntro: string; about: string; philosophy: string; storyText: string;
   workingHours: string; principalName: string; experienceYears: string;
+  gradingMode: GradingMode; descriptiveMaxGrade: string;
 }
 export interface FeatureModule { key: string; label: string; roles: { role: FeatureRole; enabled: boolean }[]; enabledCount: number; totalCount: number; fullyDisabled: boolean }
 export interface FeaturesView { modules: FeatureModule[]; summary: { enabledPairs: number; totalPairs: number; disabledPairs: number; fullyDisabledModules: string[] } }

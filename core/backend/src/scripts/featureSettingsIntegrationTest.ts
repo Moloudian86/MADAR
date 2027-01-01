@@ -66,7 +66,7 @@ async function main() {
   await db.student.create({ data: { id: 1, userId: 20, firstName: "ا", lastName: "ب", nationalCode: "0013542419", birthDate: new Date("2018-01-01"), gradeLevel: 1, fatherName: "پ", classId: 1, studentCode: "1405-1-001", entryYear: 1405, entryGrade: 1, entrySequence: 1 } });
   await db.parent.create({ data: { id: 1, userId: 30, firstName: "پ", lastName: "ت", phone: "09123334444" } });
   await db.parentStudent.create({ data: { parentId: 1, studentId: 1, relationship: "FATHER" } });
-  await db.grade.create({ data: { studentId: 1, subjectId: 1, term: 1, examType: "QUIZ", score: 15 } });
+  await db.grade.create({ data: { studentId: 1, subjectId: 1, term: 1, examType: "QUIZ", academicYear: "1405-1406", score: 15 } });
   const gradeRows = () => db.grade.count();
   const ov = async (cookie: string, path: string) => (await call("GET", path, undefined, cookie)).json?.data;
   const SO = "/panel/student/overview", PO = "/panel/parent/children/1/overview", TG = "/panel/teacher/classes/1/grades?subjectId=1&term=1";
@@ -119,7 +119,7 @@ async function main() {
   check("nothing was written (still 1 grade, score 15)", (await gradeRows()) === 1 && Number((await db.grade.findFirst())!.score) === 15);
   r = await call("GET", "/panel/teacher/classes", undefined, T); check("the teacher's other pages still work (classes list)", r.status === 200);
   await set("grades", "TEACHER", false, false); await set("grades", "STUDENT", false, false);
-  r = await call("GET", TG, undefined, T); check("re-enabled: teacher sheet works again with the OLD data", r.status === 200 && r.json.data[0].scores.QUIZ === 15);
+  r = await call("GET", TG, undefined, T); check("re-enabled: teacher sheet works again with the OLD data", r.status === 200 && r.json.data.students[0].scores.QUIZ === 15);
   check("re-enabled: student overview has the grade again", (await ov(S, SO)).grades.length === 1);
   check("both flags off = the row is gone (back to default)", (await db.featureSetting.count()) === 0);
 

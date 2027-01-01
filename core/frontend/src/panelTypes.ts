@@ -14,7 +14,9 @@ export type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
 export type ExamType = "QUIZ" | "MIDTERM" | "FINAL" | "CLASSWORK";
 
 export interface ScheduleItem { id: number; weekday: Weekday | null; startTime: string | null; endTime: string | null; subject: string; teacher: string | null }
-export interface GradeItem { id: number; subjectId: number; subject: string; term: number; examType: ExamType; score: number; examId: number | null; title: string | null; createdAt: string }
+export type DescriptiveLevel = "VERY_GOOD" | "GOOD" | "ACCEPTABLE" | "NEEDS_EFFORT";
+export type GradingMode = "AUTO" | "OFF" | "DESCRIPTIVE" | "NUMERIC";
+export interface GradeItem { id: number; subjectId: number; subject: string; term: number; examType: ExamType; score: number | null; level: DescriptiveLevel | null; academicYear: string; examId: number | null; title: string | null; createdAt: string }
 export type SubmissionStatus = "NOT_SUBMITTED" | "SUBMITTED" | "LATE" | "NOT_REQUIRED"; // NOT_REQUIRED: the teacher did not ask for an answer
 /** One homework as a student (or his parent) sees it, with THIS student's state. */
 export interface HomeworkItem {
@@ -31,6 +33,7 @@ export interface StudentOverview {
   };
   schedule: ScheduleItem[];
   grades: GradeItem[];
+  gradingMode: "OFF" | "DESCRIPTIVE" | "NUMERIC";
   reportCard: { subjects: { subject: string; term1: number | null; term2: number | null }[]; term1Average: number | null; term2Average: number | null };
   attendance: { records: AttendanceRecord[]; summary: { present: number; absent: number; late: number; excused: number } };
   homeworks: HomeworkItem[];
@@ -93,7 +96,9 @@ export interface TeacherClass {
 }
 export interface ClassStudent { id: number; firstName: string; lastName: string }
 export interface TeacherScheduleItem { id: number; weekday: Weekday | null; startTime: string | null; endTime: string | null; subject: string; className: string }
-export interface GradeSheetRow { studentId: number; firstName: string; lastName: string; scores: Partial<Record<ExamType, number>> }
+export interface GradeSheetRow { studentId: number; firstName: string; lastName: string; scores: Partial<Record<ExamType, number>>; levels: Partial<Record<ExamType, DescriptiveLevel>> }
+export interface GradeSheet { mode: "DESCRIPTIVE" | "NUMERIC"; academicYear: string; students: GradeSheetRow[] }
+export interface ClassTeachers { homeroomTeacherId: number | null; subjects: { subjectId: number; title: string; teacherId: number | null }[] }
 export interface TeacherHomework {
   id: number; title: string; description: string | null; dueDate: string; isActive: boolean; requiresSubmission: boolean; subject: string; className: string; classId: number; subjectId: number;
   hasAttachment: boolean; attachmentName: string | null; studentCount: number; submittedCount: number; lateCount: number;

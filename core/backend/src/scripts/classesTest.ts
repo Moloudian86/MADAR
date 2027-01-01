@@ -24,7 +24,7 @@ const section = (t: string) => console.log(`\n${t}`);
 // A tiny generic fake database
 // ---------------------------------------------------------------------------
 type Row = Record<string, any>;
-const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], homework: [], grade: [], attendance: [], subject: [], gradeLevel: [] };
+const tables: Record<string, Row[]> = { user: [], teacher: [], parent: [], student: [], enrollment: [], contactMessage: [], schoolClass: [], news: [], event: [], parentStudent: [], newsCategory: [], eventCategory: [], classSubject: [], exam: [], homework: [], grade: [], attendance: [], subject: [], gradeLevel: [], teachingAssignment: [], schoolInfo: [], featureSetting: [] };
 // the school's own list of grades (table grade_levels): the services check every class / subject / enrollment grade against it
 for (let n = 1; n <= 6; n++) tables.gradeLevel.push({ id: n, level: n, name: `پایه ${n}`, sortOrder: n, isActive: true });
 const nextId: Record<string, number> = {};
@@ -39,6 +39,10 @@ function matches(row: Row, where: Row = {}): boolean {
     if (cond === undefined) return true;
     if (key === "OR") return (cond as Row[]).some((c) => matches(row, c));
     if (key === "AND") return (cond as Row[]).every((c) => matches(row, c));
+    if (key === "teachingAssignments" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.teachingAssignment.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
+    if (key === "classSubjects" && cond !== null && typeof cond === "object" && "some" in cond)
+      return tables.classSubject.some((x) => x.classId === row.id && matches(x, (cond as Row).some));
     const v = row[key];
     if (cond !== null && typeof cond === "object" && !(cond instanceof Date)) {
       if ("is" in cond && key === "user") { const u = tables.user.find((x) => x.id === row.userId); return !!u && matches(u, cond.is); }
@@ -63,6 +67,7 @@ const relations: Record<string, Record<string, (r: Row) => Row | Row[] | null>> 
   news: { category: (n) => tables.newsCategory.find((c) => c.id === n.categoryId) ?? null },
   event: { category: (e) => tables.eventCategory.find((c) => c.id === e.categoryId) ?? null },
   schoolClass: {
+    teachingAssignments: (c) => tables.teachingAssignment.filter((x) => x.classId === c.id),
     homeroomTeacher: (c) => tables.teacher.find((t) => t.id === c.homeroomTeacherId) ?? null,
     students: (c) => tables.student.filter((s) => s.classId === c.id),
   },
@@ -156,6 +161,17 @@ function delegate(table: string) {
       tables[table] = tables[table].filter((x) => x !== r);
       return r;
     },
+    upsert: async ({ where, create, update, ...opts }: Row) => {
+      await tick();
+      const key = (where.classId_subjectId ?? where) as Row;
+      const r = rows().find((x) => matches(x, key));
+      if (r) { Object.assign(r, update, { updatedAt: new Date() }); return shape(table, r, opts); }
+      nextId[table] = (nextId[table] ?? 1000) + 1;
+      const row = { id: nextId[table], ...(DEFAULTS[table]?.() ?? {}), ...create };
+      rows().push(row);
+      return shape(table, row, opts);
+    },
+    deleteMany: async ({ where }: Row = {}) => { await tick(); const list = rows().filter((r) => matches(r, where ?? {})); tables[table] = tables[table].filter((r) => !list.includes(r)); return { count: list.length }; },
     updateMany: async ({ where, data }: Row) => {
       await tick();
       const list = rows().filter((r) => matches(r, where));
@@ -354,6 +370,36 @@ async function main() {
   const forbidden = ["passwordHash", "password", "permissions", "mustChangePassword", "$2a$", "$2b$", "09120000001", "09125550006"];
   const leaked = forbidden.filter((w) => all.includes(w));
   check("10. no passwordHash / password / permissions / hash / phone in the class answers", leaked.length === 0, leaked.join(", "));
+
+  section("10. Teachers of a class, subject by subject (TeachingAssignment)");
+  tables.subject.push(
+    { id: 1, title: "ریاضی", gradeLevel: 6, isActive: true },
+    { id: 2, title: "ورزش", gradeLevel: null, isActive: true },
+    { id: 3, title: "فارسی پنجم", gradeLevel: 5, isActive: true },
+    { id: 4, title: "درس قدیمی", gradeLevel: 6, isActive: false }
+  );
+  r = await call("GET", `/panel/admin/classes/${classA}/teachers`, undefined, admin);
+  check("GET: homeroom + only active subjects of grade 6 / all grades, nobody assigned yet",
+    r.status === 200 && r.json.data.homeroomTeacherId === 2 && r.json.data.subjects.length === 2 && r.json.data.subjects.every((x: Row) => x.teacherId === null), r.text.slice(0, 250));
+  r = await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 1, teacherId: 1 }] }, admin);
+  check("PUT assigns teacher 1 to Math; the other subject stays unassigned",
+    r.status === 200 && r.json.data.subjects.find((x: Row) => x.subjectId === 1).teacherId === 1 && r.json.data.subjects.find((x: Row) => x.subjectId === 2).teacherId === null, r.text.slice(0, 250));
+  check("PUT a subject of another grade / an inactive subject / an inactive teacher / an unknown teacher: 400",
+    (await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 3, teacherId: 1 }] }, admin)).status === 400 &&
+    (await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 4, teacherId: 1 }] }, admin)).status === 400 &&
+    (await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 2, teacherId: 3 }] }, admin)).status === 400 &&
+    (await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 2, teacherId: 99 }] }, admin)).status === 400);
+  r = await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [{ subjectId: 1, teacherId: null }] }, admin);
+  check("PUT teacherId null removes the assignment", r.status === 200 && r.json.data.subjects.every((x: Row) => x.teacherId === null) && tables.teachingAssignment.length === 0);
+  r = await call("POST", `/panel/admin/classes/${classA}/teachers/homeroom-all`, {}, admin);
+  check("homeroom-all assigns the homeroom teacher (2) to every subject",
+    r.status === 200 && r.json.data.subjects.length === 2 && r.json.data.subjects.every((x: Row) => x.teacherId === 2), r.text.slice(0, 250));
+  const noHomeroom = (await call("POST", "/panel/admin/classes", { name: "ششم ه", gradeLevel: 6, academicYear: "1405-1406", homeroomTeacherId: null }, admin)).json?.data?.id;
+  check("homeroom-all on a class without a homeroom teacher: 400", (await call("POST", `/panel/admin/classes/${noHomeroom}/teachers/homeroom-all`, {}, admin)).status === 400);
+  check("no permission: GET/PUT teachers 403 for staff without classes permission",
+    (await call("GET", `/panel/admin/classes/${classA}/teachers`, undefined, enrollStaff)).status === 403 &&
+    (await call("PUT", `/panel/admin/classes/${classA}/teachers`, { assignments: [] }, enrollStaff)).status === 403);
+  check("unknown class: 404", (await call("GET", "/panel/admin/classes/9999/teachers", undefined, admin)).status === 404);
 
   console.log(`\n${failed === 0 ? "ALL GOOD" : "SOME CHECKS FAILED"}:  ${passed} passed, ${failed} failed.`);
   server.close();
