@@ -5,6 +5,7 @@ import { parseId } from "../../utils/validators";
 import { createCode, listCodes, revokeCode } from "./activationCodes.service";
 import { getFeatures, putFeatures } from "./features.service";
 import { disableInstallation, enableInstallation, getInstallation, resetInstallation } from "./installation.service";
+import { getProvisioning, provisionSchool } from "../provisioning/provisioning.service";
 import { changeStatus, createSchool, getSchool, listSchools, updateSchool } from "./schools.service";
 import { getSubscription, putSubscription } from "./subscription.service";
 
@@ -23,6 +24,8 @@ schoolsRouter.put("/:id/subscription", asyncHandler(async (req, res) => sendSucc
 schoolsRouter.get("/:id/features", asyncHandler(async (req, res) => sendSuccess(res, await getFeatures(parseId(req.params.id)))));
 schoolsRouter.put("/:id/features", asyncHandler(async (req, res) => sendSuccess(res, await putFeatures(req.owner!, parseId(req.params.id), req.body), { message: "امکانات ذخیره شد" })));
 
+schoolsRouter.get("/:id/provisioning", asyncHandler(async (req, res) => sendSuccess(res, await getProvisioning(parseId(req.params.id)))));
+schoolsRouter.post("/:id/provision", asyncHandler(async (req, res) => sendSuccess(res, await provisionSchool(req.owner!, parseId(req.params.id), req.body), { status: 201, message: "نصب مدرسه ساخته شد. رمز موقت مدیر فقط همین یک بار نمایش داده می‌شود" })));
 schoolsRouter.get("/:id/installation", asyncHandler(async (req, res) => sendSuccess(res, await getInstallation(parseId(req.params.id)))));
 schoolsRouter.post("/:id/installation/disable", asyncHandler(async (req, res) => sendSuccess(res, await disableInstallation(req.owner!, parseId(req.params.id), typeof req.body?.reason === "string" ? req.body.reason.trim() : null), { message: "نصب غیرفعال شد" })));
 schoolsRouter.post("/:id/installation/enable", asyncHandler(async (req, res) => sendSuccess(res, await enableInstallation(req.owner!, parseId(req.params.id)), { message: "نصب دوباره فعال شد" })));

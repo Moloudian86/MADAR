@@ -23,6 +23,13 @@ enum ConnectionStatus {
   DISCONNECTED
 }
 
+/// Automatic installation creation (Task 6.3, local Docker provisioning).
+enum ProvisioningStatus {
+  PROVISIONING
+  READY
+  FAILED
+}
+
 enum SubscriptionStatus {
   TRIAL
   ACTIVE
@@ -90,6 +97,7 @@ model School {
 
   subscription     SchoolSubscription?
   installation     SchoolInstallation?
+  provisioning     SchoolProvisioning?
   disabledFeatures SchoolDisabledFeature[]
   activationCodes  ActivationCode[]
   logs             ActivityLog[]
@@ -213,4 +221,31 @@ model ConnectionNonce {
   @@unique([installationId, nonce])
   @@index([seenAt])
   @@map("connection_nonces")
+}
+
+/// The automatically created installation of a school (Task 6.3). Holds NO secret: the school database password, its JWT secret,
+/// its installation private key and the first admin's temporary password are never stored here (the temporary password is shown once).
+model SchoolProvisioning {
+  id            Int                @id @default(autoincrement())
+  schoolId      Int                @unique @map("school_id")
+  /// Short Latin name chosen by the owner; every derived name (database, container, volume) comes from it.
+  slug          String             @unique @db.VarChar(32)
+  status        ProvisioningStatus @default(PROVISIONING)
+  /// Host port of this school's site (local Docker mode).
+  port          Int                @unique
+  url           String             @db.VarChar(255)
+  containerName String             @map("container_name") @db.VarChar(80)
+  databaseName  String             @map("database_name") @db.VarChar(64)
+  adminUsername String             @map("admin_username") @db.VarChar(50)
+  /// Last failure, sanitised (never contains a secret). The school database is kept on failure so a retry can reuse it.
+  error         String?            @db.VarChar(1000)
+  startedAt     DateTime           @default(now()) @map("started_at")
+  readyAt       DateTime?          @map("ready_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("school_provisionings")
 }

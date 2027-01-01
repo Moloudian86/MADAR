@@ -33,6 +33,18 @@ export interface DashboardData {
   recentActivity: ActivityItem[];
 }
 
+export type ProvisioningStatus = "PROVISIONING" | "READY" | "FAILED";
+/** Automatic installation creation (Task 6.3). No secret is ever in this shape. */
+export interface ProvisioningItem {
+  id: number; schoolId: number; slug: string; status: ProvisioningStatus; port: number; url: string;
+  containerName: string; databaseName: string; adminUsername: string; error: string | null;
+  startedAt: string; readyAt: string | null; createdAt: string; updatedAt: string;
+}
+export interface ProvisioningView { enabled: boolean; provisioning: ProvisioningItem | null }
+export interface ProvisionInput { slug: string; adminFirstName: string; adminLastName: string; adminUsername: string; adminPhone?: string }
+/** temporaryPassword is present ONLY in the response that created the admin (shown once, stored nowhere). */
+export interface ProvisionResult extends ProvisioningItem { temporaryPassword: string | null; adminAlreadyExisted: boolean; alreadyReady: boolean }
+
 export type ConnectionState = "PENDING_ACTIVATION" | "CONNECTED" | "DISCONNECTED" | "DISABLED";
 /** Technical facts about the installation of a school. No key, no secret: only a fingerprint of the PUBLIC key. */
 export interface InstallationView {

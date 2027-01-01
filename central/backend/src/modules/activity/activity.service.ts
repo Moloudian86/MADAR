@@ -9,6 +9,8 @@ export const ACTIVITY_ACTIONS = [
   // connection to the school installation (Task 5): the first three are written by the installation's own signed requests / the sweeper, the rest by the owner
   "INSTALLATION_ACTIVATED", "INSTALLATION_CONNECTED", "INSTALLATION_DISCONNECTED",
   "INSTALLATION_DISABLED", "INSTALLATION_ENABLED", "INSTALLATION_RESET",
+  // automatic installation creation (Task 6.3)
+  "PROVISIONING_STARTED", "PROVISIONING_READY", "PROVISIONING_FAILED",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

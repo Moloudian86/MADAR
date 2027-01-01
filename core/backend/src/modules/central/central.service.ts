@@ -117,7 +117,9 @@ const SAFE_URL = (raw: string): string => {
   let u: URL;
   try { u = new URL(raw.trim()); } catch { throw new ActivationError("BAD_URL", "Central address is not valid"); }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && (local || !env.isProd))) throw new ActivationError("NOT_HTTPS", "Central address must start with https:// (http:// is accepted only for local development)");
+  // MADAR_ALLOW_HTTP_CENTRAL=true is the explicit local-Docker mode (Task 6.3): Central is on the private container network.
+  const allowHttp = (process.env.MADAR_ALLOW_HTTP_CENTRAL ?? "").trim().toLowerCase() === "true";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && (local || !env.isProd || allowHttp))) throw new ActivationError("NOT_HTTPS", "Central address must start with https:// (http:// is accepted only for local development)");
   return u.origin;
 };
 

@@ -53,6 +53,26 @@ export const env = {
     /** no report for this long = DISCONNECTED (at least three missed reports, never under 15 minutes) */
     disconnectAfterSec: intIn("CONNECT_DISCONNECT_AFTER_SEC", heartbeatIntervalSec * 2, 86_400, Math.max(heartbeatIntervalSec * 3, 900)),
   },
+  /** Built Central website folder, served by this backend in production (one port, one origin). Empty = API only. */
+  frontendDist: (process.env.FRONTEND_DIST ?? "").trim(),
+  /**
+   * Automatic installation creation (Task 6.3, local Docker mode). OFF unless PROVISIONING_ENABLED=true:
+   * it needs the Docker socket, and socket access is root-equivalent on the host, so it is for local/dev use only.
+   */
+  provisioning: {
+    enabled: (process.env.PROVISIONING_ENABLED ?? "").trim().toLowerCase() === "true",
+    /** MySQL admin connection (root) used ONLY to create each school's database + user. Never sent to a school. */
+    mysqlAdminUrl: (process.env.PROVISIONING_MYSQL_ADMIN_URL ?? "").trim(),
+    /** Docker network the school containers join (the compose network, so they reach `mysql` and `central`). */
+    network: (process.env.PROVISIONING_NETWORK ?? "madar_default").trim(),
+    coreImage: (process.env.PROVISIONING_CORE_IMAGE ?? "madar-core:local").trim(),
+    /** Address of Central from INSIDE a school container (activation + heartbeat). */
+    centralInternalUrl: (process.env.PROVISIONING_CENTRAL_INTERNAL_URL ?? "http://central:5100").trim().replace(/\/+$/, ""),
+    /** Host name used in the school site address shown to the owner. */
+    publicHost: (process.env.PROVISIONING_PUBLIC_HOST ?? "localhost").trim(),
+    portStart: intIn("PROVISIONING_PORT_START", 1024, 65_000, 5200),
+    portEnd: intIn("PROVISIONING_PORT_END", 1024, 65_535, 5299),
+  },
 } as const;
 
 if (env.jwtSecret === env.activationCodePepper) throw new Error("CENTRAL_JWT_SECRET and ACTIVATION_CODE_PEPPER must be two different secrets.");

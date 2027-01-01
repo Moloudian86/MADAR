@@ -28,7 +28,10 @@ function readCentral(): { central: { url: string; publicKey: string; privateKey:
   if (missing.length) return { central: null, problem: `the connection to Central is incomplete: ${missing.join(", ")} not set` };
   let parsed: URL;
   try { parsed = new URL(url); } catch { return { central: null, problem: "MADAR_CENTRAL_URL is not a valid address" }; }
-  if (nodeEnv === "production" && parsed.protocol !== "https:") return { central: null, problem: "MADAR_CENTRAL_URL must start with https:// in production" };
+  // Plain http is refused in production, except the explicit local-Docker mode (Task 6.3): Central is reached over the
+  // private container network (http://central:5100) and every message is still Ed25519-signed. Never set this on a public server.
+  const allowHttp = (process.env.MADAR_ALLOW_HTTP_CENTRAL ?? "").trim().toLowerCase() === "true";
+  if (nodeEnv === "production" && parsed.protocol !== "https:" && !allowHttp) return { central: null, problem: "MADAR_CENTRAL_URL must start with https:// in production" };
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return { central: null, problem: "MADAR_CENTRAL_URL must be an http(s) address" };
   if (!isPublicKey(pub)) return { central: null, problem: "MADAR_CENTRAL_PUBLIC_KEY is not a valid Ed25519 public key" };
   try { publicKeyOf(priv); } catch { return { central: null, problem: "MADAR_INSTALLATION_PRIVATE_KEY is not a valid Ed25519 private key" }; }

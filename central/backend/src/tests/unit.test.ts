@@ -85,7 +85,7 @@ ok("env: production refuses the example values", env({ ...good, NODE_ENV: "produ
 // ---- independence from MADAR School
 const schemaText = fs.readFileSync(path.join(root, "prisma", "schema.prisma"), "utf8");
 const models = [...schemaText.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]).sort();
-ok("central schema has only management models (no student / parent / teacher / grade / exam ... model)", JSON.stringify(models) === JSON.stringify(["ActivationCode", "ActivityLog", "ConnectionNonce", "OwnerUser", "School", "SchoolDisabledFeature", "SchoolInstallation", "SchoolSubscription"]), models.join());
+ok("central schema has only management models (no student / parent / teacher / grade / exam ... model)", JSON.stringify(models) === JSON.stringify(["ActivationCode", "ActivityLog", "ConnectionNonce", "OwnerUser", "School", "SchoolDisabledFeature", "SchoolInstallation", "SchoolProvisioning", "SchoolSubscription"]), models.join());
 const tables = [...schemaText.matchAll(/@@map\("(\w+)"\)/g)].map((m) => m[1]).sort();
 const mig = fs.readdirSync(path.join(root, "prisma", "migrations"), { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) => [...fs.readFileSync(path.join(root, "prisma", "migrations", d.name, "migration.sql"), "utf8").matchAll(/CREATE TABLE `(\w+)`/g)].map((m) => m[1])).sort();
 ok("the migrations create exactly the tables of the schema", JSON.stringify(tables) === JSON.stringify(mig), `${tables} | ${mig}`);
@@ -96,5 +96,16 @@ ok("no program code mentions a school database or the School cookie", prodSrc.ev
 const example = fs.readFileSync(path.join(root, ".env.example"), "utf8");
 ok(".env.example: its own database name, own port, no real secret", /madar_central/.test(example) && /PORT=5100/.test(example) && !/farhang/i.test(example) && /change-this/.test(example));
 ok(".env is excluded from Git", fs.readFileSync(path.join(root, ".gitignore"), "utf8").split(/\r?\n/).some((line) => line.trim() === ".env"));
+// ---- provisioning names / ports (Task 6.3)
+const prov = require("../modules/provisioning/names");
+ok("slug rule: lowercase latin, digits, single hyphens; 3-32 chars", ["farhang", "school-2", "a1b"].every(prov.isValidSlug) && !["Farhang", "fa", "-farhang", "farhang-", "far--hang", "far hang", "far_hang", "مدرسه", "a".repeat(33), ""].some(prov.isValidSlug));
+const n1 = prov.provisioningNames(7, "farhang");
+ok("derived names are isolated per school and SQL-safe", n1.databaseName === "madar_school_7_farhang" && n1.databaseUser === "ms_7_farhang" && n1.containerName === "madar-school-farhang" && n1.volumeName === "madar-school-farhang-data" && n1.cookieName === "madar_farhang_token" && prov.isSafeSqlIdentifier(n1.databaseName) && prov.isSafeSqlIdentifier(n1.databaseUser));
+const nLong = prov.provisioningNames(123456, "a".repeat(32));
+ok("long slug: database <=64, user <=32, cookie <=50 chars", nLong.databaseName.length <= 64 && nLong.databaseUser.length <= 32 && nLong.cookieName.length <= 50 && prov.isSafeSqlIdentifier(nLong.databaseName));
+ok("two schools never share a database/container/volume name", (() => { const a = prov.provisioningNames(1, "alpha"), b = prov.provisioningNames(2, "beta"); return a.databaseName !== b.databaseName && a.containerName !== b.containerName && a.volumeName !== b.volumeName && a.cookieName !== b.cookieName; })());
+ok("port allocation picks the first free port and refuses a full range", prov.allocatePort([5200, 5201, 5203], 5200, 5299) === 5202 && prov.allocatePort([], 5200, 5299) === 5200 && (() => { try { prov.allocatePort([5200, 5201], 5200, 5201); return false; } catch { return true; } })());
+ok("error sanitising hides every secret value", prov.sanitizeError("failed with pw=supersecret123 and code MADAR-XXXX", ["supersecret123", "MADAR-XXXX", null]) === "failed with pw=[hidden] and code [hidden]");
+
 console.log(failed === 0 ? `\nAll ${passed} unit checks passed.` : `\n${failed} unit check(s) FAILED (${passed} passed).`);
 process.exit(failed === 0 ? 0 : 1);

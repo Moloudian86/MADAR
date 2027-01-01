@@ -35,5 +35,6 @@ export const ACTION_LABEL: Record<string, string> = {
   SCHOOL_CREATED: "ثبت مدرسه", SCHOOL_UPDATED: "ویرایش مدرسه", SCHOOL_STATUS_CHANGED: "تغییر وضعیت", ACTIVATION_CODE_CREATED: "ساخت کد فعال‌سازی",
   ACTIVATION_CODE_REVOKED: "لغو کد فعال‌سازی", FEATURES_CHANGED: "تغییر امکانات", SUBSCRIPTION_CHANGED: "تغییر اشتراک",
   INSTALLATION_ACTIVATED: "فعال‌سازی نصب", INSTALLATION_CONNECTED: "اتصال نصب", INSTALLATION_DISCONNECTED: "قطع ارتباط نصب", INSTALLATION_DISABLED: "غیرفعال‌سازی نصب", INSTALLATION_ENABLED: "فعال‌سازی دوباره نصب", INSTALLATION_RESET: "بازنشانی اتصال نصب",
+  PROVISIONING_STARTED: "شروع ساخت خودکار نصب", PROVISIONING_READY: "آماده‌شدن نصب خودکار", PROVISIONING_FAILED: "ناموفق‌بودن ساخت نصب",
 };
 export const daysLeftText = (n: number) => (n < 0 ? `${faNumber(-n)} روز پیش به پایان رسیده` : n === 0 ? "امروز آخرین روز است" : `${faNumber(n)} روز مانده`);

@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/private-uploads/*
+!backend/private-uploads/.gitkeep
+**/*.log

@@ -1,0 +1,76 @@
+# MADAR local Docker mode (Task 6.3): Central + MySQL here; each school is created
+# automatically by Central as its own container (madar-school-<slug>) on its own port,
+# with its own database, user, secrets and data volume.
+#
+# Start (see docs/PROVISIONING.md):
+#   node scripts/setup-local.mjs
+#   docker compose --profile build-only build
+#   docker compose up -d
+#   docker compose exec central npm run owner:create
+# Then open http://localhost:5100
+#
+# SECURITY: Central mounts the Docker socket so it can create school containers.
+# Socket access is ROOT-EQUIVALENT on this machine. Local/development use only —
+# never expose this compose setup to the internet as-is.
+name: madar
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run node scripts/setup-local.mjs first}
+      MYSQL_DATABASE: madar_central
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      # Local debugging only (phpMyAdmin / MySQL Workbench on this machine).
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  central:
+    build: ./central
+    image: madar-central:local
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5100:5100"
+    environment:
+      NODE_ENV: production
+      PORT: "5100"
+      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/madar_central
+      CENTRAL_CLIENT_URL: http://localhost:5100
+      CENTRAL_JWT_SECRET: ${CENTRAL_JWT_SECRET:?run node scripts/setup-local.mjs first}
+      ACTIVATION_CODE_PEPPER: ${ACTIVATION_CODE_PEPPER:?run node scripts/setup-local.mjs first}
+      CENTRAL_SIGNING_PRIVATE_KEY: ${CENTRAL_SIGNING_PRIVATE_KEY:?run node scripts/setup-local.mjs first}
+      FRONTEND_DIST: /app/frontend/dist
+      # Automatic school installation creation (local Docker mode only).
+      PROVISIONING_ENABLED: "true"
+      PROVISIONING_MYSQL_ADMIN_URL: mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/madar_central
+      PROVISIONING_NETWORK: madar_default
+      PROVISIONING_CORE_IMAGE: madar-core:local
+      PROVISIONING_CENTRAL_INTERNAL_URL: http://central:5100
+      PROVISIONING_PUBLIC_HOST: localhost
+      PROVISIONING_PORT_START: "5200"
+      PROVISIONING_PORT_END: "5299"
+    volumes:
+      # Lets Central create/start school containers. Root-equivalent: local use only.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Build-only: produces the madar-core:local image that Central runs once per school.
+  # It is never started as a service (profile is inactive during `docker compose up`).
+  core-image:
+    build: ./core
+    image: madar-core:local
+    profiles: ["build-only"]
+    entrypoint: ["true"]
+
+volumes:
+  mysql-data:
