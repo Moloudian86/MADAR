@@ -24,7 +24,7 @@ WORKDIR /app/backend
 COPY --from=build /app/backend /app/backend
 COPY --from=build /app/frontend/dist /app/frontend/dist
 COPY docker-entrypoint.sh /usr/local/bin/madar-central-entrypoint
-RUN chmod +x /usr/local/bin/madar-central-entrypoint
+RUN sed -i 's/\r$//' /usr/local/bin/madar-central-entrypoint && chmod +x /usr/local/bin/madar-central-entrypoint
 EXPOSE 5100
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5100)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
